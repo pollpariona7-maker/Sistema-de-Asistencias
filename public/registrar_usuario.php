@@ -52,11 +52,180 @@ ob_start();
 .section-card:hover {
   transform: translateY(-3px);
 }
+/* ========================= */
+/* MEJORA VISUAL PRACTICANTES */
+/* ========================= */
+
+.page-title-practicantes {
+  background: linear-gradient(135deg, #0f766e, #14b8a6);
+  color: white;
+  padding: 22px 28px;
+  border-radius: 18px;
+  box-shadow: 0 10px 25px rgba(20, 184, 166, 0.25);
+  margin-bottom: 24px;
+}
+
+.page-title-practicantes h2 {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 800;
+}
+
+.page-title-practicantes p {
+  margin-top: 6px;
+  color: #d1fae5;
+  font-size: 14px;
+}
+
+.beat-card {
+  background: white;
+  border-radius: 18px;
+  padding: 28px;
+  border: 1px solid #e5e7eb;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+}
+
+.beat-card-green {
+  background: linear-gradient(135deg, #ecfdf5, #ffffff);
+}
+
+.beat-card-blue {
+  background: linear-gradient(135deg, #eff6ff, #ffffff);
+}
+
+.beat-card h3 {
+  font-size: 20px;
+  font-weight: 800;
+  color: #111827;
+  margin-bottom: 20px;
+  border-bottom: 1px solid #e5e7eb;
+  padding-bottom: 12px;
+}
+
+#formRegistrarPracticante label {
+  display: block;
+  font-weight: 700;
+  color: #374151;
+  margin-bottom: 6px;
+  font-size: 14px;
+}
+
+#formRegistrarPracticante input,
+#formRegistrarPracticante select,
+#formRegistrarPracticante textarea {
+  width: 100%;
+  border: 1px solid #d1d5db;
+  border-radius: 12px;
+  padding: 11px 12px;
+  background: #f9fafb;
+  outline: none;
+  transition: 0.2s ease;
+}
+
+#formRegistrarPracticante input:focus,
+#formRegistrarPracticante select:focus,
+#formRegistrarPracticante textarea:focus {
+  border-color: #14b8a6;
+  background: white;
+  box-shadow: 0 0 0 3px rgba(20, 184, 166, 0.18);
+}
+
+.btn-beat-primary {
+  background: #0f766e;
+  color: white;
+  padding: 11px 22px;
+  border-radius: 12px;
+  font-weight: 700;
+  transition: 0.2s ease;
+}
+
+.btn-beat-primary:hover {
+  background: #115e59;
+  transform: translateY(-1px);
+}
+
+.btn-beat-secondary {
+  background: #e5e7eb;
+  color: #374151;
+  padding: 11px 22px;
+  border-radius: 12px;
+  font-weight: 700;
+  transition: 0.2s ease;
+}
+
+.btn-beat-secondary:hover {
+  background: #d1d5db;
+}
+
+.beat-table-container {
+  background: white;
+  border-radius: 18px;
+  padding: 24px;
+  border: 1px solid #e5e7eb;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+}
+
+.beat-table-wrap {
+  overflow: auto;
+  max-height: 520px;
+  border: 1px solid #e5e7eb;
+  border-radius: 14px;
+}
+
+.beat-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.beat-table thead {
+  background: #0f766e;
+  color: white;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+.beat-table th {
+  padding: 13px;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.beat-table td {
+  padding: 12px;
+  border-bottom: 1px solid #e5e7eb;
+  color: #374151;
+  white-space: nowrap;
+}
+
+.beat-table tbody tr:hover {
+  background: #f0fdfa;
+}
+
+.estado-activo {
+  background: #dcfce7;
+  color: #166534;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 12px;
+}
+
+.estado-baja {
+  background: #fee2e2;
+  color: #991b1b;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 12px;
+}
 </style>
 
-<h2 class="text-3xl font-bold text-gray-800 mb-6">
-  Gestión de Practicantes
-</h2>
+<div class="page-title-practicantes">
+  <h2>Gestión de Practicantes</h2>
+  <p>Registra, edita y administra la información de los practicantes de Beatcell.</p>
+</div>
 
 <!-- TABS -->
 <div class="flex border-b mb-6">
@@ -79,8 +248,7 @@ ob_start();
 <input type="hidden" name="horario" id="inputHorario">
 
 <!-- ================= DATOS ================= -->
-<section class="bg-white rounded-2xl shadow-md p-8 border">
-
+<section class="beat-card">
 <h3 class="text-xl font-semibold mb-6">Datos del Practicante</h3>
 
 <div class="grid md:grid-cols-3 gap-5">
@@ -163,8 +331,7 @@ class="w-full border rounded px-3 py-2">
 </section>
 
 <!-- ================= HORARIO ================= -->
-<section class="bg-green-50 rounded-2xl shadow-md p-8 border">
-
+<section class="beat-card beat-card-green">
 <h3 class="text-xl font-semibold mb-6">Horario</h3>
 
 <div class="flex gap-2 mb-4">
@@ -236,8 +403,7 @@ foreach($dias as $d): ?>
 </section>
 
 <!-- ================= APODERADO ================= -->
-<section class="bg-blue-50 rounded-2xl shadow-md p-8 border">
-
+<section class="beat-card beat-card-blue">
 <h3 class="text-xl font-semibold mb-6">Datos del Apoderado</h3>
 
 <div class="grid md:grid-cols-3 gap-5">
@@ -279,8 +445,8 @@ oninput="this.value=this.value.replace(/[^0-9]/g,'')">
 </section>
 
 <div class="flex justify-end gap-3">
-<button type="reset" class="px-4 py-2 border rounded">Cancelar</button>
-<button type="submit" class="px-5 py-2 bg-teal-600 text-white rounded">Guardar</button>
+<button type="reset" class="btn-beat-secondary">Cancelar</button>
+<button type="submit" class="btn-beat-primary">Guardar Practicante</button>
 </div>
 
 </form>
@@ -288,8 +454,8 @@ oninput="this.value=this.value.replace(/[^0-9]/g,'')">
 
 <!-- TAB GESTIONAR -->
 <div id="contenido-gestionar" class="tab-content hidden">
-  <div class="bg-white rounded-2xl shadow-md p-8 border">
-    <div class="relative mb-6">
+<div class="beat-table-container">
+      <div class="relative mb-6">
       <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-4">
         <div>
           <h3 class="text-xl font-semibold">Listado de Practicantes</h3>
@@ -360,10 +526,9 @@ oninput="this.value=this.value.replace(/[^0-9]/g,'')">
       </div>
     </div>
 
-    <div class="overflow-auto max-h-[500px] border border-gray-200 rounded">
-
-    <table class="w-full border border-gray-200 rounded-lg">
-      <thead class="bg-green-100 text-sm text-left text-gray-700">
+<div class="beat-table-wrap">
+<table class="beat-table">
+        <thead class="bg-green-100 text-sm text-left text-gray-700">
         <tr>
           <th class="p-3">Nombre</th>
           <th class="p-3">DNI</th>
@@ -390,7 +555,7 @@ oninput="this.value=this.value.replace(/[^0-9]/g,'')">
       <tbody id="tablaPracticantesBody">
         <?php if (empty($practicantes)): ?>
           <tr>
-            <td colspan="19" class="p-6 text-center text-gray-500">No hay practicantes registrados</td>
+          <td colspan="20" class="p-6 text-center text-gray-500">No hay practicantes registrados</td>
           </tr>
         <?php else: ?>
           <?php foreach ($practicantes as $p): ?>
@@ -405,7 +570,13 @@ oninput="this.value=this.value.replace(/[^0-9]/g,'')">
               <td class="p-3"><?= htmlspecialchars($p['carrera_nombre'] ?? '-') ?></td>
               <td class="p-3"><?= htmlspecialchars($p['modalidad_horario'] ?? '-') ?></td>
               <td class="p-3"><?= htmlspecialchars($p['horario'] ?? '-') ?></td>
-              <td class="p-3"><?= $p['fecha_baja'] ? 'Baja' : 'Activo' ?></td>
+              <td class="p-3">
+                <?php if($p['fecha_baja']): ?>
+                  <span class="estado-baja">Baja</span>
+                <?php else: ?>
+                  <span class="estado-activo">Activo</span>
+                <?php endif; ?>
+              </td>              
               <td class="p-3"><?= htmlspecialchars($p['nombre_apoderado'] ?? '-') ?></td>
               <td class="p-3"><?= htmlspecialchars($p['dni_apoderado'] ?? '-') ?></td>
               <td class="p-3"><?= htmlspecialchars($p['correo_apoderado'] ?? '-') ?></td>
