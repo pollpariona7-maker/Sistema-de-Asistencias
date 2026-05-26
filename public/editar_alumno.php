@@ -15,16 +15,9 @@ if(!$id){
 ========================= */
 
 $stmt = $pdo->prepare("
-SELECT 
-    a.*,
-    m.id_grupo,
-    g.id_curso
-FROM alumnos a
-LEFT JOIN matriculas m 
-    ON m.id_alumno = a.id_alumno
-LEFT JOIN grupos g
-    ON g.id_grupo = m.id_grupo
-WHERE a.id_alumno = ?
+SELECT *
+FROM alumnos
+WHERE id_alumno = ?
 ");
 
 $stmt->execute([$id]);
@@ -39,27 +32,41 @@ if(!$alumno){
 ========================= */
 
 $cursos = $pdo->query("
-SELECT * FROM cursos
+SELECT *
+FROM cursos
 ORDER BY nombre_curso
 ")->fetchAll();
 
 /* =========================
-   GRUPOS DEL CURSO ACTUAL
+   MATRÍCULAS DEL ALUMNO
 ========================= */
 
-$grupos = [];
+$stmt = $pdo->prepare("
+SELECT
+    m.id_matricula,
+    m.id_grupo,
+    m.fecha_matricula,
+    m.fecha_inicio,
 
-if($alumno['id_grupo']){
+    g.nombre_grupo,
+    g.id_curso,
 
-    $stmt = $pdo->prepare("
-    SELECT *
-    FROM grupos
-    WHERE id_curso = ?
-    ");
+    c.nombre_curso
 
-    $stmt->execute([$alumno['id_curso']]);
-    $grupos = $stmt->fetchAll();
-}
+FROM matriculas m
+
+INNER JOIN grupos g
+    ON g.id_grupo = m.id_grupo
+
+INNER JOIN cursos c
+    ON c.id_curso = g.id_curso
+
+WHERE m.id_alumno = ?
+");
+
+$stmt->execute([$id]);
+
+$matriculas = $stmt->fetchAll();
 ?>
 
 <form action="../process/process_editar_alumno.php"
@@ -177,7 +184,7 @@ Apoderado
 </div>
 
 <!-- ========================= -->
-<!-- ACADÉMICO -->
+<!-- DATOS ACADÉMICOS -->
 <!-- ========================= -->
 
 <div class="bg-gray-800 p-6 rounded-xl shadow border border-gray-700 space-y-4">
@@ -193,17 +200,17 @@ class="w-full bg-gray-900 border border-gray-600 px-3 py-2 rounded">
 
 <option value="Normal"
 <?= $alumno['tipo_ciclo']=='Normal'?'selected':'' ?>>
-Normal (4 meses)
+Normal
 </option>
 
 <option value="Acelerado"
 <?= $alumno['tipo_ciclo']=='Acelerado'?'selected':'' ?>>
-Acelerado (2 meses)
+Acelerado
 </option>
 
 <option value="Especialización"
 <?= $alumno['tipo_ciclo']=='Especialización'?'selected':'' ?>>
-Especialización (1 semana/mes)
+Especialización
 </option>
 
 </select>
@@ -214,12 +221,30 @@ Especialización (1 semana/mes)
 value="<?= $alumno['medio_captacion'] ?>"
 class="w-full bg-gray-900 border border-gray-600 px-3 py-2 rounded">
 
+</div>
+
+<!-- ========================= -->
+<!-- MATRÍCULAS -->
+<!-- ========================= -->
+
+<?php foreach($matriculas as $index => $m): ?>
+
+<div class="bg-gray-800 p-6 rounded-xl shadow border border-gray-700 space-y-4">
+
+<h3 class="font-semibold text-lg text-green-400">
+Matrícula <?= $index + 1 ?>
+</h3>
+
+<input type="hidden"
+       name="id_matricula[]"
+       value="<?= $m['id_matricula'] ?>">
+
 <label>Curso</label>
 
-<select name="id_curso"
-        id="id_curso_modal"
-        onchange="cargarGrupos(this.value, 'id_grupo_modal')"
-        class="w-full bg-gray-900 border border-gray-600 px-3 py-2 rounded">
+<select
+name="id_curso[]"
+onchange="cargarGrupos(this.value, 'grupo_<?= $index ?>')"
+class="w-full bg-gray-900 border border-gray-600 px-3 py-2 rounded">
 
 <option value="">
 Seleccione curso
@@ -228,7 +253,7 @@ Seleccione curso
 <?php foreach($cursos as $c): ?>
 
 <option value="<?= $c['id_curso'] ?>"
-<?= $c['id_curso'] == $alumno['id_curso'] ? 'selected' : '' ?>>
+<?= $c['id_curso'] == $m['id_curso'] ? 'selected' : '' ?>>
 
 <?= $c['nombre_curso'] ?>
 
@@ -240,30 +265,36 @@ Seleccione curso
 
 <label>Grupo</label>
 
-<select name="id_grupo"
-id="id_grupo_modal"
+<select
+name="id_grupo[]"
+id="grupo_<?= $index ?>"
 class="w-full bg-gray-900 border border-gray-600 px-3 py-2 rounded">
 
-<option value="">
-Seleccione grupo
+<option value="<?= $m['id_grupo'] ?>">
+<?= $m['nombre_grupo'] ?>
 </option>
-
-<?php foreach($grupos as $g): ?>
-
-<option value="<?= $g['id_grupo'] ?>"
-<?= $g['id_grupo']==$alumno['id_grupo']
-? 'selected'
-: '' ?>>
-
-<?= $g['nombre_grupo'] ?>
-
-</option>
-
-<?php endforeach; ?>
 
 </select>
 
+<label>Fecha Matrícula</label>
+
+<input
+type="date"
+name="fecha_matricula[]"
+value="<?= $m['fecha_matricula'] ?>"
+class="w-full bg-gray-900 border border-gray-600 px-3 py-2 rounded">
+
+<label>Fecha Inicio</label>
+
+<input
+type="date"
+name="fecha_inicio[]"
+value="<?= $m['fecha_inicio'] ?>"
+class="w-full bg-gray-900 border border-gray-600 px-3 py-2 rounded">
+
 </div>
+
+<?php endforeach; ?>
 
 <div class="flex justify-end gap-3">
 
@@ -276,10 +307,11 @@ Cancelar
 
 </button>
 
-
 <button
 class="bg-blue-600 hover:bg-blue-700 px-5 py-2 rounded font-semibold">
+
 Guardar cambios
+
 </button>
 
 </div>
@@ -288,49 +320,23 @@ Guardar cambios
 
 <script>
 
-function cargarGrupos(idCurso){
+function cargarGrupos(idCurso, selectId){
 
     const selectGrupo =
-        document.getElementById(
-            'id_grupo_modal'
-        );
+        document.getElementById(selectId);
 
     if(!selectGrupo) return;
 
-    // limpiar siempre
-
     selectGrupo.innerHTML = '';
-
-    // placeholder inicial
 
     const optionInicial =
         document.createElement('option');
 
     optionInicial.value = '';
     optionInicial.textContent =
-        'Seleccione grupo';
-
-    selectGrupo.appendChild(
-        optionInicial
-    );
-
-    if(!idCurso){
-
-        return;
-
-    }
-
-    // mostrar cargando
-
-    const loading =
-        document.createElement('option');
-
-    loading.textContent =
         'Cargando...';
 
-    selectGrupo.appendChild(
-        loading
-    );
+    selectGrupo.appendChild(optionInicial);
 
     fetch(
         `../process/get_grupos.php?id_curso=${idCurso}`
@@ -340,34 +346,23 @@ function cargarGrupos(idCurso){
 
     .then(data => {
 
-        // limpiar otra vez
-
         selectGrupo.innerHTML = '';
 
         const defaultOption =
-            document.createElement(
-                'option'
-            );
+            document.createElement('option');
 
         defaultOption.value = '';
         defaultOption.textContent =
             'Seleccione grupo';
 
-        selectGrupo.appendChild(
-            defaultOption
-        );
+        selectGrupo.appendChild(defaultOption);
 
-        if(
-            data.success &&
-            data.grupos.length > 0
-        ){
+        if(data.success){
 
             data.grupos.forEach(grupo => {
 
                 const option =
-                    document.createElement(
-                        'option'
-                    );
+                    document.createElement('option');
 
                 option.value =
                     grupo.id_grupo;
@@ -375,9 +370,7 @@ function cargarGrupos(idCurso){
                 option.textContent =
                     grupo.nombre_grupo;
 
-                selectGrupo.appendChild(
-                    option
-                );
+                selectGrupo.appendChild(option);
 
             });
 
@@ -389,15 +382,8 @@ function cargarGrupos(idCurso){
 
         console.error(error);
 
-        selectGrupo.innerHTML =
-            '<option>Error al cargar</option>';
-
     });
 
 }
 
-
-
-
 </script>
-

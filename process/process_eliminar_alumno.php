@@ -90,6 +90,16 @@ try {
     $stmt->execute([$id_alumno]);
 
     // =========================
+    // ELIMINAR ASISTENCIAS DEL ALUMNO
+    // =========================
+    $stmt = $pdo->prepare("
+        DELETE FROM asistencias
+        WHERE id_alumno = ?
+    ");
+
+    $stmt->execute([$id_alumno]);
+
+    // =========================
     // ELIMINAR MATRÍCULAS
     // =========================
     $stmt = $pdo->prepare("

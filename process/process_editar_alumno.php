@@ -1,6 +1,11 @@
 <?php
 require_once __DIR__ . '/../config/auth.php';
-checkRole(['ADMINISTRADOR', 'ASESOR']);
+
+checkRole([
+    'ADMINISTRADOR',
+    'ASESOR',
+    'SECRETARIO'
+]);
 
 $pdo = require __DIR__ . '/../config/db.php';
 
@@ -13,7 +18,7 @@ try {
     $id = $_POST['id_alumno'];
 
     /* =========================
-       DATOS
+       DATOS PERSONALES
     ========================= */
 
     $nombre = $_POST['nombre'] ?? '';
@@ -38,7 +43,15 @@ try {
     $tipo_ciclo = $_POST['tipo_ciclo'] ?? '';
     $medio_captacion = $_POST['medio_captacion'] ?? '';
 
-    $id_grupo = $_POST['id_grupo'] ?? null;
+    /* =========================
+       ARRAYS MATRÍCULAS
+    ========================= */
+
+    $id_matricula = $_POST['id_matricula'] ?? [];
+    $id_grupo = $_POST['id_grupo'] ?? [];
+
+    $fecha_matricula = $_POST['fecha_matricula'] ?? [];
+    $fecha_inicio = $_POST['fecha_inicio'] ?? [];
 
     /* =========================
        TRANSACCIÓN
@@ -107,20 +120,41 @@ try {
     ]);
 
     /* =========================
-       UPDATE MATRÍCULA
+       UPDATE MATRÍCULAS
     ========================= */
 
-    if($id_grupo){
+    foreach($id_matricula as $index => $matricula){
+
+        $grupo = $id_grupo[$index] ?? null;
+
+        $fechaMatricula =
+            $fecha_matricula[$index] ?? null;
+
+        $fechaInicio =
+            $fecha_inicio[$index] ?? null;
+
+        if(!$grupo){
+            continue;
+        }
 
         $stmt = $pdo->prepare("
         UPDATE matriculas
-        SET id_grupo = ?
-        WHERE id_alumno = ?
+        SET
+
+            id_grupo = ?,
+            fecha_matricula = ?,
+            fecha_inicio = ?
+
+        WHERE id_matricula = ?
         ");
 
         $stmt->execute([
-            $id_grupo,
-            $id
+
+            $grupo,
+            $fechaMatricula,
+            $fechaInicio,
+            $matricula
+
         ]);
 
     }
@@ -131,7 +165,12 @@ try {
 
     $pdo->commit();
 
-    header("Location: ../public/registro_alumnos.php?success=Alumno actualizado correctamente");
+    header("
+    Location:
+    ../public/registro_alumnos.php
+    ?success=Alumno actualizado correctamente
+    ");
+
     exit;
 
 } catch(Exception $e){
@@ -140,7 +179,12 @@ try {
         $pdo->rollBack();
     }
 
-    header("Location: ../public/registro_alumnos.php?error=" . urlencode($e->getMessage()));
+    header("
+    Location:
+    ../public/registro_alumnos.php
+    ?error=" . urlencode($e->getMessage())
+    );
+
     exit;
 
 }

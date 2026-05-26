@@ -22,25 +22,86 @@ $stmt = $pdo->query("SELECT * FROM cursos ORDER BY nombre_curso ASC");
 $cursos = $stmt->fetchAll();
 
 // =========================
-// OBTENER ALUMNOS
+// OBTENER ALUMNOS Y SUS MATRÍCULAS
 // =========================
 $stmt = $pdo->query("
-SELECT 
-    a.*, 
+SELECT
+    a.*,
+    CASE WHEN a.fecha_baja IS NULL THEN 'Activo' ELSE 'Baja' END AS estado,
+    m.id_matricula,
+    DATE_FORMAT(m.fecha_matricula, '%d/%m/%Y') AS fecha_matricula,
+    DATE_FORMAT(m.fecha_inicio, '%d/%m/%Y') AS fecha_inicio,
+    g.id_curso,
     g.nombre_grupo,
-    c.nombre_curso,
-    CASE 
-        WHEN a.fecha_baja IS NULL THEN 'Activo'
-        ELSE 'Baja'
-    END as estado
+    c.nombre_curso
 FROM alumnos a
 LEFT JOIN matriculas m ON m.id_alumno = a.id_alumno
 LEFT JOIN grupos g ON g.id_grupo = m.id_grupo
 LEFT JOIN cursos c ON c.id_curso = g.id_curso
-ORDER BY a.id_alumno DESC
+ORDER BY a.id_alumno DESC, m.id_matricula ASC
 ");
 
-$alumnos = $stmt->fetchAll();
+$rawAlumnos = $stmt->fetchAll();
+
+$alumnos = [];
+
+foreach ($rawAlumnos as $row) {
+    $idAlumno = $row['id_alumno'];
+
+    if (!isset($alumnos[$idAlumno])) {
+        $alumnos[$idAlumno] = $row;
+        $alumnos[$idAlumno]['matriculas'] = [];
+        $alumnos[$idAlumno]['curso_list'] = [];
+        $alumnos[$idAlumno]['grupo_list'] = [];
+        $alumnos[$idAlumno]['matricula_fecha_list'] = [];
+        $alumnos[$idAlumno]['inicio_fecha_list'] = [];
+    }
+
+    if ($row['id_matricula']) {
+        $alumnos[$idAlumno]['matriculas'][] = [
+            'id_matricula'    => $row['id_matricula'],
+            'id_curso'        => $row['id_curso'],
+            'nombre_curso'    => $row['nombre_curso'],
+            'nombre_grupo'    => $row['nombre_grupo'],
+            'fecha_matricula' => $row['fecha_matricula'],
+            'fecha_inicio'    => $row['fecha_inicio'],
+        ];
+
+        if ($row['nombre_curso']) {
+            $alumnos[$idAlumno]['curso_list'][] = $row['nombre_curso'];
+        }
+
+        if ($row['nombre_grupo']) {
+            $alumnos[$idAlumno]['grupo_list'][] = $row['nombre_grupo'];
+        }
+
+        if ($row['fecha_matricula']) {
+            $alumnos[$idAlumno]['matricula_fecha_list'][] = $row['fecha_matricula'];
+        }
+
+        if ($row['fecha_inicio']) {
+            $alumnos[$idAlumno]['inicio_fecha_list'][] = $row['fecha_inicio'];
+        }
+    }
+}
+
+foreach ($alumnos as &$alumno) {
+    $alumno['nombre_curso'] = implode(', ', array_unique($alumno['curso_list']));
+    $alumno['nombre_grupo'] = implode(', ', array_unique($alumno['grupo_list']));
+    $alumno['fecha_matricula'] = implode(', ', array_unique($alumno['matricula_fecha_list']));
+    $alumno['fecha_inicio'] = implode(', ', array_unique($alumno['inicio_fecha_list']));
+
+    unset(
+        $alumno['curso_list'],
+        $alumno['grupo_list'],
+        $alumno['matricula_fecha_list'],
+        $alumno['inicio_fecha_list']
+    );
+}
+
+unset($alumno);
+
+$alumnos = array_values($alumnos);
 
 
 $title  = "Registro de Alumno";
@@ -97,6 +158,100 @@ ob_start();
 
 <div id="contenido-registro" class="tab-content">
 
+<div class="mb-6">
+    <button type="button"
+            onclick="mostrarPanelMatricularExistente()"
+            class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded shadow">
+        Matricular alumno existente en otro curso
+    </button>
+
+    <div id="panelMatricularExistente" class="hidden mt-4 bg-white rounded-2xl shadow-md border border-gray-200 p-6">
+        <div class="grid md:grid-cols-2 gap-4 mb-4">
+            <div>
+                <label class="block font-semibold mb-1">Buscar Alumno existente</label>
+                <input id="buscarExistente" type="text"
+                       placeholder="Nombre o DNI"
+                       oninput="buscarAlumnosExistentes(this.value)"
+                       class="w-full border rounded-lg px-3 py-2">
+            </div>
+
+            <div>
+                <label class="block font-semibold mb-1">Resultados</label>
+                <div id="resultadosAlumnosExistentes"
+                     class="max-h-40 overflow-auto border border-gray-200 rounded p-2 bg-gray-50 text-sm text-gray-700">
+                    Ingresa DNI o nombre para buscar.
+                </div>
+            </div>
+        </div>
+
+        <form id="formMatricularExistente"
+              action="../process/process_alumno.php"
+              method="POST"
+              class="space-y-6 hidden">
+
+            <input type="hidden" name="id_alumno_existente" id="id_alumno_existente">
+
+            <div class="rounded-xl border border-gray-200 bg-gray-50 p-4">
+                <p class="font-semibold text-gray-800">Alumno seleccionado:</p>
+                <p id="alumnoExistenteNombre" class="text-sm text-gray-700"></p>
+                <p id="alumnoExistenteDni" class="text-sm text-gray-700"></p>
+            </div>
+
+            <div class="grid md:grid-cols-3 gap-5">
+                <div>
+                    <label class="block font-semibold mb-1">Tipo de Ciclo</label>
+                    <select name="tipo_ciclo" class="w-full border rounded-lg px-3 py-2">
+                        <option value="">Mantener ciclo actual</option>
+                        <option value="Normal">Normal (4 meses)</option>
+                        <option value="Acelerado">Acelerado (2 meses)</option>
+                        <option value="Especialización">Especialización (1 semana / 1 mes)</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block font-semibold mb-1">Curso *</label>
+                    <select id="curso_existente" name="id_curso" required onchange="cargarGrupos(this.value, 'grupo_existente', 'horario_existente')"
+                            class="w-full border rounded-lg px-3 py-2">
+                        <option value="">-- Seleccione Curso --</option>
+                        <?php foreach($cursos as $c): ?>
+                            <option value="<?= $c['id_curso'] ?>"><?= htmlspecialchars($c['nombre_curso']) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block font-semibold mb-1">Grupo *</label>
+                    <select id="grupo_existente" name="id_grupo" required onchange="cargarHorario(this.value, 'horario_existente')"
+                            class="w-full border rounded-lg px-3 py-2">
+                        <option value="">-- Primero seleccione curso --</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block font-semibold mb-1">Horario</label>
+                    <input id="horario_existente" readonly class="w-full border rounded-lg px-3 py-2 bg-gray-100">
+                </div>
+
+                <div>
+                    <label class="block font-semibold mb-1">Fecha de Matrícula</label>
+                    <input name="fecha_matricula" type="date" class="w-full border rounded-lg px-3 py-2">
+                </div>
+
+                <div>
+                    <label class="block font-semibold mb-1">Fecha de Inicio</label>
+                    <input name="fecha_inicio" type="date" class="w-full border rounded-lg px-3 py-2">
+                </div>
+            </div>
+
+            <div class="flex justify-end gap-3">
+                <button type="button"
+                        onclick="cancelarMatricularExistente()"
+                        class="px-4 py-2 border rounded">Cancelar</button>
+                <button type="submit" class="px-5 py-2 bg-teal-600 text-white rounded">Guardar matrícula</button>
+            </div>
+        </form>
+    </div>
+</div>
 
 <form action="../process/process_alumno.php" method="POST" class="space-y-8" id="formAlumno">
 
@@ -295,7 +450,7 @@ ob_start();
 
         <div>
             <label>Grupo *</label>
-            <select id="id_grupo" name="id_grupo" required onchange="cargarHorario(this.value)"
+            <select id="id_grupo" name="id_grupo" required onchange="cargarHorario(this.value, 'horario')"
                 class="w-full border rounded-lg px-3 py-2">
                 <option value="">-- Primero seleccione curso --</option>
             </select>
@@ -306,11 +461,79 @@ ob_start();
             <input id="horario" readonly class="w-full border rounded-lg px-3 py-2 bg-gray-100">
         </div>
 
+        <div>
+            <label class="block font-semibold mb-1">Fecha de Matrícula</label>
+            <input name="fecha_matricula" type="date" class="w-full border rounded-lg px-3 py-2">
+        </div>
+
+        <div>
+            <label class="block font-semibold mb-1">Fecha de Inicio</label>
+            <input name="fecha_inicio" type="date" class="w-full border rounded-lg px-3 py-2">
+        </div>
+
     </div>
 
     <p class="text-sm text-gray-500 mt-4">
         Nota: Un alumno puede matricularse en 2 o más cursos. Este formulario registra la primera matrícula.
     </p>
+
+    <div class="mt-4">
+        <button type="button" onclick="mostrarSegundaMatricula()"
+                id="botonSegundaMatricula"
+                class="px-4 py-2 border border-purple-500 text-purple-700 rounded hover:bg-purple-50">
+            Añadir otra matrícula al mismo alumno
+        </button>
+    </div>
+
+    <div id="segundaMatricula" class="hidden mt-5 p-5 bg-purple-50 border border-purple-200 rounded-2xl">
+        <h4 class="font-semibold text-purple-700 mb-4">Segunda matrícula (opcional)</h4>
+
+        <div class="grid md:grid-cols-3 gap-5">
+            <div>
+                <label class="block font-semibold mb-1">Tipo de Ciclo</label>
+                <select name="segundo_tipo_ciclo" class="w-full border rounded-lg px-3 py-2">
+                    <option value="">Usar ciclo anterior</option>
+                    <option value="Normal">Normal (4 meses)</option>
+                    <option value="Acelerado">Acelerado (2 meses)</option>
+                    <option value="Especialización">Especialización (1 semana / 1 mes)</option>
+                </select>
+            </div>
+
+            <div>
+                <label class="block font-semibold mb-1">Curso</label>
+                <select id="segundo_id_curso" name="segundo_id_curso" onchange="cargarGrupos(this.value, 'segundo_id_grupo', 'segundo_horario')"
+                        class="w-full border rounded-lg px-3 py-2">
+                    <option value="">-- Seleccione Curso --</option>
+                    <?php foreach($cursos as $c): ?>
+                        <option value="<?= $c['id_curso'] ?>"><?= htmlspecialchars($c['nombre_curso']) ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+
+            <div>
+                <label class="block font-semibold mb-1">Grupo</label>
+                <select id="segundo_id_grupo" name="segundo_id_grupo" onchange="cargarHorario(this.value, 'segundo_horario')"
+                        class="w-full border rounded-lg px-3 py-2">
+                    <option value="">-- Primero seleccione curso --</option>
+                </select>
+            </div>
+
+            <div>
+                <label class="block font-semibold mb-1">Horario</label>
+                <input id="segundo_horario" readonly class="w-full border rounded-lg px-3 py-2 bg-gray-100">
+            </div>
+
+            <div>
+                <label class="block font-semibold mb-1">Fecha de Matrícula</label>
+                <input name="segundo_fecha_matricula" type="date" class="w-full border rounded-lg px-3 py-2">
+            </div>
+
+            <div>
+                <label class="block font-semibold mb-1">Fecha de Inicio</label>
+                <input name="segundo_fecha_inicio" type="date" class="w-full border rounded-lg px-3 py-2">
+            </div>
+        </div>
+    </div>
 
 </section>
 
@@ -335,9 +558,14 @@ ob_start();
     <!-- HEADER -->
     <div class="flex justify-between items-center mb-4">
 
-        <h3 class="text-xl font-semibold">
-            Listado de Alumnos
-        </h3>
+        <div>
+            <h3 class="text-xl font-semibold">
+                Listado de Alumnos
+            </h3>
+            <p class="text-sm text-gray-200 mt-1">
+                Haz clic en una fila para ver cada matrícula con curso, grupo y acciones específicas.
+            </p>
+        </div>
 
         <div class="flex gap-2">
 
@@ -441,6 +669,7 @@ ob_start();
 
             <thead class="bg-teal-600 text-white sticky top-0 z-10">
                 <tr>
+                    <th class="p-3"></th>
                     <th class="p-3">ID</th>
                     <th class="p-3">Nombre</th>
                     <th class="p-3">DNI</th>
@@ -459,7 +688,7 @@ ob_start();
                     <th class="p-3">Captación</th>
                     <th class="p-3">Curso</th>
                     <th class="p-3">Grupo</th>
-                    <th class="p-3">Registro</th>
+                    <th class="p-3">Fecha Matrícula</th>
                     <th class="p-3">Fecha Baja</th>
                     <th class="p-3">Estado</th>
                     <th class="p-3">Acciones</th>
@@ -469,13 +698,19 @@ ob_start();
             <tbody>
 
             <?php foreach($alumnos as $a): ?>
-                <tr class="border-t hover:bg-gray-50">
-
+                <tr class="border-t hover:bg-gray-50 alumno-row" data-id-alumno="<?= $a['id_alumno'] ?>" onclick="toggleMatriculas(<?= $a['id_alumno'] ?>)">
+                    <td class="p-2 text-center">
+                        <button type="button"
+                                class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200"
+                                onclick="event.stopPropagation(); toggleMatriculas(<?= $a['id_alumno'] ?>)">
+                            <span id="toggle-icon-<?= $a['id_alumno'] ?>">+</span>
+                        </button>
+                    </td>
                     <td class="p-2"><?= $a['id_alumno'] ?></td>
-                    <td class="p-2 font-semibold">
+                    <td class="p-2 font-semibold col-nombre">
                         <?= htmlspecialchars($a['nombre']) ?>
                     </td>
-                    <td class="p-2"><?= $a['dni'] ?></td>
+                    <td class="p-2 col-dni"><?= $a['dni'] ?></td>
                     <td class="p-2"><?= $a['edad'] ?? '-' ?></td>
                     <td class="p-2"><?= $a['telefono'] ?? '-' ?></td>
                     <td class="p-2"><?= $a['telefonopadres'] ?? '-' ?></td>
@@ -490,22 +725,22 @@ ob_start();
                     <td class="p-2"><?= $a['notificar_emergencia'] ?? '-' ?></td>
                     <td class="p-2"><?= $a['tipo_ciclo'] ?? '-' ?></td>
                     <td class="p-2"><?= $a['medio_captacion'] ?? '-' ?></td>
-                    <td class="p-2"><?= $a['nombre_curso'] ?? '-' ?></td>
-                    <td class="p-2"><?= $a['nombre_grupo'] ?? '-' ?></td>
-                    <td class="p-2"><?= $a['fecha_registro'] ?></td>
+                    <td class="p-2 col-curso"><?= $a['nombre_curso'] ?? '-' ?></td>
+                    <td class="p-2 col-grupo"><?= $a['nombre_grupo'] ?? '-' ?></td>
+                    <td class="p-2"><?= $a['fecha_matricula'] ?? '—' ?></td>
 
                     <td class="p-2">
                         <?= $a['fecha_baja'] ?? '—' ?>
                     </td>
 
-                    <td class="p-2">
+                    <td class="p-2 col-estado">
                         <?= $a['estado'] ?>
                     </td>
 
                     <td class="p-2 flex gap-2 items-center">
 
                         <button
-                            onclick="exportarPDFAlumno(<?= $a['id_alumno'] ?>)"
+                            onclick="event.stopPropagation(); exportarPDFAlumno(<?= $a['id_alumno'] ?>)"
                             class="bg-red-600 hover:bg-red-700 text-white px-3 py-1 rounded flex items-center gap-2 text-sm">
                             <i class="fas fa-file-pdf"></i>
                             PDF
@@ -515,9 +750,9 @@ ob_start();
                         <?php if(in_array($ROLE, ['ADMINISTRADOR','SECRETARIO'])): ?>
 
                             <button
-                                onclick="abrirEditarAlumno(<?= $a['id_alumno'] ?>)"
-                                class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1 rounded">
-                                Editar
+                                onclick="event.stopPropagation(); abrirEditarAlumno(<?= $a['id_alumno'] ?>)"
+                                class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1 rounded text-sm">
+                                Editar Matrícula
                             </button>
 
                         <?php endif; ?>
@@ -551,8 +786,59 @@ ob_start();
                         <?php endif; ?>
 
                     </td>
-
-
+                </tr>
+                <tr class="matricula-row hidden bg-gray-50" data-parent-id="<?= $a['id_alumno'] ?>">
+                    <td colspan="23" class="p-3">
+                        <div class="bg-white border border-gray-200 rounded-xl p-4">
+                            <div class="flex items-center justify-between mb-3">
+                                <h4 class="font-semibold text-gray-700">Matrículas</h4>
+                                <span class="text-sm text-gray-500"><?= count($a['matriculas']) ?> registro(s)</span>
+                            </div>
+                            <?php if(count($a['matriculas']) > 0): ?>
+                                <div class="overflow-x-auto">
+                                    <table class="min-w-full text-sm">
+                                        <thead class="bg-gray-100 text-left text-gray-700">
+                                            <tr>
+                                                <th class="p-2">Curso</th>
+                                                <th class="p-2">Grupo</th>
+                                                <th class="p-2">Fecha Matrícula</th>
+                                                <th class="p-2">Fecha Inicio</th>
+                                                <th class="p-2">Acciones</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <?php foreach($a['matriculas'] as $mat): ?>
+                                                <tr class="border-t">
+                                                    <td class="p-2"><?= htmlspecialchars($mat['nombre_curso'] ?? '-') ?></td>
+                                                    <td class="p-2"><?= htmlspecialchars($mat['nombre_grupo'] ?? '-') ?></td>
+                                                    <td class="p-2"><?= $mat['fecha_matricula'] ?: '—' ?></td>
+                                                    <td class="p-2"><?= $mat['fecha_inicio'] ?: '—' ?></td>
+                                                    <td class="p-2 flex gap-2 flex-wrap">
+                                                        <?php if(in_array($ROLE, ['ADMINISTRADOR','SECRETARIO'])): ?>
+                                                            <button type="button"
+                                                                    onclick="event.stopPropagation(); abrirEditarAlumno(<?= $a['id_alumno'] ?>)"
+                                                                    class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1 rounded text-sm">
+                                                                Editar Matrícula
+                                                            </button>
+                                                        <?php endif; ?>
+                                                        <?php if(in_array($ROLE, ['ADMINISTRADOR','SECRETARIO'])): ?>
+                                                            <a href="../process/process_retirar_matricula.php?id_matricula=<?= $mat['id_matricula'] ?>"
+                                                               onclick="event.stopPropagation(); return confirm('⚠️ ¿Retirar este curso para <?= htmlspecialchars(addslashes($a['nombre'])) ?>?')"
+                                                               class="bg-red-500 hover:bg-red-600 text-white px-3 py-1 rounded text-sm">
+                                                                Retirar Curso
+                                                            </a>
+                                                        <?php endif; ?>
+                                                    </td>
+                                                </tr>
+                                            <?php endforeach; ?>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            <?php else: ?>
+                                <p class="text-sm text-gray-600">El alumno no tiene matrículas registradas.</p>
+                            <?php endif; ?>
+                        </div>
+                    </td>
                 </tr>
             <?php endforeach; ?>
 
@@ -620,49 +906,115 @@ function cargarGrupos(idCurso, groupSelectId = 'id_grupo', horarioInputId = 'hor
 }
 
 // Función para cargar horario del grupo seleccionado
-function cargarHorario(idGrupo) {
+function cargarHorario(idGrupo, horarioInputId = 'horario') {
 
-    const inputHorario =
-        document.getElementById('horario');
+    const inputHorario = document.getElementById(horarioInputId);
+
+    if (!inputHorario) {
+        return;
+    }
 
     if (!idGrupo) {
         inputHorario.value = '';
         return;
     }
 
-    fetch(
-        `../process/get_horario_grupo.php?id_grupo=${idGrupo}`
-    )
-
-    .then(res => res.json())
-
-    .then(data => {
-
-        if (data.success) {
-
-            inputHorario.value =
-                data.horario;
-
-        } else {
-
-            inputHorario.value =
-                'Horario no encontrado';
-
-        }
-
-    })
-
-    .catch(error => {
-
-        console.error(error);
-
-        inputHorario.value =
-            'Error al cargar horario';
-
-    });
-
+    fetch(`../process/get_horario_grupo.php?id_grupo=${idGrupo}`)
+        .then(res => res.json())
+        .then(data => {
+            if (data.success) {
+                inputHorario.value = data.horario;
+            } else {
+                inputHorario.value = 'Horario no encontrado';
+            }
+        })
+        .catch(error => {
+            console.error(error);
+            inputHorario.value = 'Error al cargar horario';
+        });
 }
 
+function mostrarPanelMatricularExistente(){
+    const panel = document.getElementById('panelMatricularExistente');
+    if(!panel) return;
+    panel.classList.toggle('hidden');
+}
+
+function cancelarMatricularExistente(){
+    const panel = document.getElementById('panelMatricularExistente');
+    const form = document.getElementById('formMatricularExistente');
+    const resultados = document.getElementById('resultadosAlumnosExistentes');
+    document.getElementById('buscarExistente').value = '';
+    if (form) form.classList.add('hidden');
+    if (resultados) resultados.innerHTML = 'Ingresa DNI o nombre para buscar.';
+    if (panel && !panel.classList.contains('hidden')) {
+        panel.classList.add('hidden');
+    }
+}
+
+function buscarAlumnosExistentes(query){
+    const container = document.getElementById('resultadosAlumnosExistentes');
+    if (!container) return;
+
+    const term = (query ?? '').toLowerCase().trim();
+    if (!term) {
+        container.innerHTML = 'Ingresa DNI o nombre para buscar.';
+        return;
+    }
+
+    const alumnosUnicos = {};
+    alumnosData.forEach(alumno => {
+        if (!alumno.id_alumno) return;
+        if (alumnosUnicos[alumno.id_alumno]) return;
+        alumnosUnicos[alumno.id_alumno] = alumno;
+    });
+
+    const resultados = Object.values(alumnosUnicos).filter(alumno => {
+        const nombre = (alumno.nombre ?? '').toLowerCase();
+        const dni = (alumno.dni ?? '').toLowerCase();
+        return nombre.includes(term) || dni.includes(term);
+    });
+
+    if (resultados.length === 0) {
+        container.innerHTML = '<p class="text-sm text-gray-600">No se encontraron alumnos.</p>';
+        return;
+    }
+
+    container.innerHTML = resultados.map(alumno => `
+        <div class="flex items-center justify-between gap-2 p-2 border-b border-gray-200">
+            <div>
+                <p class="font-semibold text-gray-800">${alumno.nombre}</p>
+                <p class="text-sm text-gray-600">DNI: ${alumno.dni}</p>
+            </div>
+            <button type="button" class="px-3 py-1 bg-teal-600 text-white rounded text-sm"
+                    onclick="seleccionarAlumnoExistente(${alumno.id_alumno})">
+                Seleccionar
+            </button>
+        </div>
+    `).join('');
+}
+
+function seleccionarAlumnoExistente(idAlumno){
+    const alumno = alumnosData.find(a => parseInt(a.id_alumno, 10) === parseInt(idAlumno, 10));
+    if (!alumno) return;
+
+    document.getElementById('id_alumno_existente').value = alumno.id_alumno;
+    document.getElementById('alumnoExistenteNombre').textContent = alumno.nombre;
+    document.getElementById('alumnoExistenteDni').textContent = `DNI: ${alumno.dni}`;
+
+    const form = document.getElementById('formMatricularExistente');
+    if (form) form.classList.remove('hidden');
+}
+
+function mostrarSegundaMatricula(){
+    const section = document.getElementById('segundaMatricula');
+    const boton = document.getElementById('botonSegundaMatricula');
+    if (!section || !boton) return;
+    section.classList.toggle('hidden');
+    boton.textContent = section.classList.contains('hidden')
+        ? 'Añadir otra matrícula al mismo alumno'
+        : 'Ocultar segunda matrícula';
+}
 
 // Función para mostrar/ocultar tabs
 function mostrarTab(tab) {
@@ -675,6 +1027,23 @@ function mostrarTab(tab) {
     document.getElementById(`contenido-${tab}`).classList.remove('hidden');
     document.getElementById(`tab-${tab}`).classList.add('bg-teal-600', 'text-white');
     document.getElementById(`tab-${tab}`).classList.remove('text-gray-600');
+}
+
+function toggleMatriculas(idAlumno) {
+    const rows = document.querySelectorAll(`tr[data-parent-id="${idAlumno}"]`);
+    if (!rows.length) {
+        return;
+    }
+
+    rows.forEach(row => {
+        const isHidden = row.classList.toggle('hidden');
+        row.style.display = isHidden ? 'none' : '';
+    });
+
+    const icon = document.getElementById(`toggle-icon-${idAlumno}`);
+    if (icon) {
+        icon.textContent = rows[0].style.display === 'none' ? '+' : '−';
+    }
 }
 
 const alumnosData = <?= json_encode($alumnos, JSON_HEX_TAG|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_HEX_AMP) ?>;
@@ -730,20 +1099,17 @@ function aplicarFiltro(){
     let curso = document.getElementById('filtroCurso').value.toLowerCase();
     let grupo = document.getElementById('filtroGrupo').value.toLowerCase();
 
-    let filas = document.querySelectorAll("#contenido-info tbody tr");
+    let filas = document.querySelectorAll("#contenido-info tbody tr.alumno-row");
 
     filas.forEach(fila => {
 
-        let nombre = fila.children[1].innerText.toLowerCase();
-        let dni = fila.children[2].innerText.toLowerCase();
-
-        let email = fila.children[7].innerText.toLowerCase();
-        let direccion = fila.children[8].innerText.toLowerCase();
-
-        let cursoFila = fila.children[16].innerText.toLowerCase();
-        let grupoFila = fila.children[17].innerText.toLowerCase();
-
-        let estadoFila = fila.children[20].innerText.trim();
+        let nombre = fila.querySelector('.col-nombre')?.innerText.toLowerCase() || '';
+        let dni = fila.querySelector('.col-dni')?.innerText.toLowerCase() || '';
+        let email = fila.children[8]?.innerText.toLowerCase() || '';
+        let direccion = fila.children[9]?.innerText.toLowerCase() || '';
+        let cursoFila = fila.querySelector('.col-curso')?.innerText.toLowerCase() || '';
+        let grupoFila = fila.querySelector('.col-grupo')?.innerText.toLowerCase() || '';
+        let estadoFila = fila.querySelector('.col-estado')?.innerText.trim() || '';
 
         let matchTexto =
             nombre.includes(texto) ||
@@ -760,9 +1126,13 @@ function aplicarFiltro(){
         let matchGrupo =
             grupo === "" || grupoFila.includes(grupo);
 
-        fila.style.display =
-            (matchTexto && matchEstado && matchCurso && matchGrupo)
-            ? "" : "none";
+        let display = (matchTexto && matchEstado && matchCurso && matchGrupo) ? "" : "none";
+
+        fila.style.display = display;
+
+        document.querySelectorAll(`tr[data-parent-id="${fila.dataset.idAlumno}"]`).forEach(child => {
+            child.style.display = display;
+        });
 
     });
 
@@ -866,37 +1236,69 @@ function exportarExcel(){
         <th>Captación</th>
         <th>Curso</th>
         <th>Grupo</th>
-        <th>Registro</th>
+        <th>Fecha Matrícula</th>
+        <th>Fecha Inicio</th>
         <th>Fecha Baja</th>
         <th>Estado</th>
     </tr>
     `;
 
     visibleAlumnos.forEach(a => {
-        contenido += `
-        <tr>
-            <td>${a.id_alumno ?? ''}</td>
-            <td>${a.nombre ?? ''}</td>
-            <td>${a.dni ?? ''}</td>
-            <td>${a.edad ?? ''}</td>
-            <td>${a.telefono ?? ''}</td>
-            <td>${a.telefonopadres ?? ''}</td>
-            <td>${a.telefonoapoderado ?? ''}</td>
-            <td>${a.email ?? ''}</td>
-            <td>${a.direccion ?? ''}</td>
-            <td>${a.nombre_apoderado ?? ''}</td>
-            <td>${a.dni_apoderado ?? ''}</td>
-            <td>${a.correo_apoderado ?? ''}</td>
-            <td>${a.contacto_pago ?? ''}</td>
-            <td>${a.notificar_emergencia ?? ''}</td>
-            <td>${a.tipo_ciclo ?? ''}</td>
-            <td>${a.medio_captacion ?? ''}</td>
-            <td>${a.nombre_curso ?? ''}</td>
-            <td>${a.nombre_grupo ?? ''}</td>
-            <td>${a.fecha_registro ?? ''}</td>
-            <td>${a.fecha_baja ?? ''}</td>
-            <td>${a.estado ?? ''}</td>
-        </tr>`;
+        if (a.matriculas && a.matriculas.length > 0) {
+            a.matriculas.forEach(mat => {
+                contenido += `
+                <tr>
+                    <td>${a.id_alumno ?? ''}</td>
+                    <td>${a.nombre ?? ''}</td>
+                    <td>${a.dni ?? ''}</td>
+                    <td>${a.edad ?? ''}</td>
+                    <td>${a.telefono ?? ''}</td>
+                    <td>${a.telefonopadres ?? ''}</td>
+                    <td>${a.telefonoapoderado ?? ''}</td>
+                    <td>${a.email ?? ''}</td>
+                    <td>${a.direccion ?? ''}</td>
+                    <td>${a.nombre_apoderado ?? ''}</td>
+                    <td>${a.dni_apoderado ?? ''}</td>
+                    <td>${a.correo_apoderado ?? ''}</td>
+                    <td>${a.contacto_pago ?? ''}</td>
+                    <td>${a.notificar_emergencia ?? ''}</td>
+                    <td>${a.tipo_ciclo ?? ''}</td>
+                    <td>${a.medio_captacion ?? ''}</td>
+                    <td>${mat.nombre_curso ?? ''}</td>
+                    <td>${mat.nombre_grupo ?? ''}</td>
+                    <td>${mat.fecha_matricula ?? ''}</td>
+                    <td>${mat.fecha_inicio ?? ''}</td>
+                    <td>${a.fecha_baja ?? ''}</td>
+                    <td>${a.estado ?? ''}</td>
+                </tr>`;
+            });
+        } else {
+            contenido += `
+            <tr>
+                <td>${a.id_alumno ?? ''}</td>
+                <td>${a.nombre ?? ''}</td>
+                <td>${a.dni ?? ''}</td>
+                <td>${a.edad ?? ''}</td>
+                <td>${a.telefono ?? ''}</td>
+                <td>${a.telefonopadres ?? ''}</td>
+                <td>${a.telefonoapoderado ?? ''}</td>
+                <td>${a.email ?? ''}</td>
+                <td>${a.direccion ?? ''}</td>
+                <td>${a.nombre_apoderado ?? ''}</td>
+                <td>${a.dni_apoderado ?? ''}</td>
+                <td>${a.correo_apoderado ?? ''}</td>
+                <td>${a.contacto_pago ?? ''}</td>
+                <td>${a.notificar_emergencia ?? ''}</td>
+                <td>${a.tipo_ciclo ?? ''}</td>
+                <td>${a.medio_captacion ?? ''}</td>
+                <td>—</td>
+                <td>—</td>
+                <td>—</td>
+                <td>—</td>
+                <td>${a.fecha_baja ?? ''}</td>
+                <td>${a.estado ?? ''}</td>
+            </tr>`;
+        }
     });
 
     contenido += "</table>";
@@ -924,6 +1326,26 @@ function exportarPDFAlumno(id){
     }
 
     const fecha = new Date().toLocaleDateString();
+
+    const matriculasHtml = alumno.matriculas && alumno.matriculas.length > 0
+        ? alumno.matriculas.map(mat => `
+            <tr>
+                <td style="padding:8px; border:1px solid #ddd;">${mat.nombre_curso ?? '—'}</td>
+                <td style="padding:8px; border:1px solid #ddd;">${mat.nombre_grupo ?? '—'}</td>
+                <td style="padding:8px; border:1px solid #ddd;">${mat.fecha_matricula ?? '—'}</td>
+                <td style="padding:8px; border:1px solid #ddd;">${mat.fecha_inicio ?? '—'}</td>
+            </tr>
+        `).join('')
+        : `<tr><td colspan="4" style="padding:8px; text-align:center; border:1px solid #ddd;">Sin matrículas registradas.</td></tr>`;
+
+    // Lista comprimida de cursos y fechas para el encabezado (mostrar todas las matrículas)
+    const cursosList = alumno.matriculas && alumno.matriculas.length > 0
+        ? alumno.matriculas.map(m => m.nombre_curso ?? '-').filter((v, i, a) => v && a.indexOf(v) === i).join(', ')
+        : (alumno.nombre_curso ?? '-');
+
+    const fechasMatriculaList = alumno.matriculas && alumno.matriculas.length > 0
+        ? alumno.matriculas.map(m => m.fecha_matricula ?? '-').filter((v, i, a) => v && a.indexOf(v) === i).join(', ')
+        : (alumno.fecha_matricula ?? '-');
 
     const html = `
     <div style="
@@ -1052,15 +1474,15 @@ function exportarPDFAlumno(id){
                 </td>
 
                 <td style="padding:8px 6px;">
-                    ${alumno.nombre_curso ?? ''}
+                    ${cursosList}
                 </td>
 
                 <td style="padding:8px 6px; font-weight:700;">
-                    Fecha Registro:
+                    Fecha Matrícula(s):
                 </td>
 
                 <td style="padding:8px 6px;">
-                    ${alumno.fecha_registro ?? ''}
+                    ${fechasMatriculaList}
                 </td>
             </tr>
 
@@ -1082,6 +1504,33 @@ function exportarPDFAlumno(id){
                 </td>
             </tr>
 
+        </table>
+
+        <h2 style="
+            font-size:16px;
+            margin-bottom:8px;
+            color:#111;
+        ">
+            Matrículas
+        </h2>
+
+        <table style="
+            width:100%;
+            font-size:12px;
+            border-collapse: collapse;
+            margin-bottom:18px;
+        ">
+            <thead>
+                <tr style="background:#f4f4f4;">
+                    <th style="padding:8px; border:1px solid #ddd; text-align:left;">Curso</th>
+                    <th style="padding:8px; border:1px solid #ddd; text-align:left;">Grupo</th>
+                    <th style="padding:8px; border:1px solid #ddd; text-align:left;">Fecha Matrícula</th>
+                    <th style="padding:8px; border:1px solid #ddd; text-align:left;">Fecha Inicio</th>
+                </tr>
+            </thead>
+            <tbody>
+                ${matriculasHtml}
+            </tbody>
         </table>
 
         <!-- DATOS APODERADO -->
@@ -1284,32 +1733,47 @@ function exportarPDF(){
 
     const fecha = new Date().toLocaleDateString();
 
-    let rowsHtml = visibleAlumnos.map(a => `
+    let rowsHtml = visibleAlumnos.map(a => {
+        if (a.matriculas && a.matriculas.length > 0) {
+            return a.matriculas.map(mat => `
+                <tr>
+                    <td>${a.id_alumno ?? ''}</td>
+                    <td>${a.nombre ?? ''}</td>
+                    <td>${a.dni ?? ''}</td>
+                    <td>${a.telefono ?? ''}</td>
+                    <td>${a.telefonopadres ?? ''}</td>
+                    <td>${a.telefonoapoderado ?? ''}</td>
+                    <td>${a.contacto_pago ?? ''}</td>
+                    <td>${a.tipo_ciclo ?? ''}</td>
+                    <td>${mat.nombre_curso ?? ''}</td>
+                    <td>${mat.nombre_grupo ?? ''}</td>
+                    <td>${mat.fecha_matricula ?? ''}</td>
+                    <td>${mat.fecha_inicio ?? ''}</td>
+                    <td>${a.fecha_baja && a.fecha_baja.trim() !== '' ? a.fecha_baja : '—'}</td>
+                    <td>${a.estado ?? ''}</td>
+                </tr>
+            `).join('');
+        }
 
-        <tr>
-
-            <td>${a.id_alumno ?? ''}</td>
-            <td>${a.nombre ?? ''}</td>
-            <td>${a.dni ?? ''}</td>
-            <td>${a.telefono ?? ''}</td>
-            <td>${a.telefonopadres ?? ''}</td>
-            <td>${a.telefonoapoderado ?? ''}</td>
-            <td>${a.contacto_pago ?? ''}</td>
-            <td>${a.tipo_ciclo ?? ''}</td>
-            <td>${a.nombre_curso ?? ''}</td>
-            <td>${a.nombre_grupo ?? ''}</td>
-            <td>${a.fecha_registro ?? ''}</td>
-            <td>${
-                a.fecha_baja &&
-                a.fecha_baja.trim() !== ''
-                ? a.fecha_baja
-                : '—'
-            }</td>
-            <td>${a.estado ?? ''}</td>
-
-        </tr>
-
-    `).join('');
+        return `
+            <tr>
+                <td>${a.id_alumno ?? ''}</td>
+                <td>${a.nombre ?? ''}</td>
+                <td>${a.dni ?? ''}</td>
+                <td>${a.telefono ?? ''}</td>
+                <td>${a.telefonopadres ?? ''}</td>
+                <td>${a.telefonoapoderado ?? ''}</td>
+                <td>${a.contacto_pago ?? ''}</td>
+                <td>${a.tipo_ciclo ?? ''}</td>
+                <td>—</td>
+                <td>—</td>
+                <td>—</td>
+                <td>—</td>
+                <td>${a.fecha_baja && a.fecha_baja.trim() !== '' ? a.fecha_baja : '—'}</td>
+                <td>${a.estado ?? ''}</td>
+            </tr>
+        `;
+    }).join('');
 
     const html = `
 
@@ -1377,7 +1841,8 @@ function exportarPDF(){
                     <th style="padding:5px;">Ciclo</th>
                     <th style="padding:5px;">Curso</th>
                     <th style="padding:5px;">Grupo</th>
-                    <th style="padding:5px;">Registro</th>
+                    <th style="padding:5px;">Fecha Matrícula</th>
+                    <th style="padding:5px;">Fecha Inicio</th>
                     <th style="padding:5px;">Baja</th>
                     <th style="padding:5px;">Estado</th>
 
@@ -1457,6 +1922,17 @@ window.abrirEditarAlumno = function(id){
     .then(html => {
 
         contenedor.innerHTML = html;
+
+        contenedor.querySelectorAll('script').forEach(oldScript => {
+            const newScript = document.createElement('script');
+
+            Array.from(oldScript.attributes).forEach(attr => {
+                newScript.setAttribute(attr.name, attr.value);
+            });
+
+            newScript.text = oldScript.textContent;
+            oldScript.parentNode.replaceChild(newScript, oldScript);
+        });
 
     })
 

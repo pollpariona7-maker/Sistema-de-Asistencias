@@ -144,8 +144,7 @@ CREATE TABLE alumnos (
     tipo_ciclo VARCHAR(50),
     medio_captacion VARCHAR(50),
 
-    fecha_baja DATE,
-    fecha_registro DATE DEFAULT CURRENT_DATE
+    fecha_baja DATE
 );
 
 -- ======================================
@@ -163,7 +162,10 @@ CREATE TABLE matriculas (
     monto_matricula DECIMAL(10,2) DEFAULT 0.00,
     monto_pagado DECIMAL(10,2) DEFAULT 0.00,
 
-    fecha_matricula DATE DEFAULT CURRENT_DATE,
+    -- NUEVO
+    fecha_matricula DATE NOT NULL,
+    fecha_inicio DATE,
+
     estado VARCHAR(50) DEFAULT 'Activo',
 
     FOREIGN KEY (id_alumno)
