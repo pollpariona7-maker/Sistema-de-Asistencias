@@ -12,7 +12,7 @@ SELECT
 
 m.id_matricula,
 a.nombre AS alumno,
-a.tipo_ciclo,
+m.tipo_ciclo,
 
 m.monto_matricula,
 m.monto_pagado,

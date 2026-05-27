@@ -62,8 +62,7 @@ CREATE TABLE grupos (
 );
 
 -- ======================================
--- NUEVA TABLA: GRUPO HORARIOS
--- (Agregada por tu compañero)
+-- TABLA GRUPO HORARIOS
 -- ======================================
 
 CREATE TABLE grupo_horarios (
@@ -73,22 +72,18 @@ CREATE TABLE grupo_horarios (
     hora_inicio TIME NOT NULL,
     hora_fin TIME NOT NULL,
 
-    KEY idx_id_grupo (id_grupo),
-
     FOREIGN KEY (id_grupo)
         REFERENCES grupos(id_grupo)
 );
 
 -- ======================================
 -- HORARIOS ESPECIALES
--- (Se agregó restricción UNIQUE)
 -- ======================================
 
 CREATE TABLE horarios_especiales (
     id_horario INT AUTO_INCREMENT PRIMARY KEY,
 
     id_grupo INT NOT NULL,
-
     dia_semana VARCHAR(20) NOT NULL,
     hora_inicio TIME NOT NULL,
     hora_fin TIME NOT NULL,
@@ -141,14 +136,13 @@ CREATE TABLE alumnos (
 
     notificar_emergencia VARCHAR(50),
 
-    tipo_ciclo VARCHAR(50),
     medio_captacion VARCHAR(50),
 
     fecha_baja DATE
 );
 
 -- ======================================
--- TABLA MATRICULAS
+-- TABLA MATRICULAS (CLAVE DEL SISTEMA)
 -- ======================================
 
 CREATE TABLE matriculas (
@@ -159,10 +153,12 @@ CREATE TABLE matriculas (
 
     tipo VARCHAR(50) DEFAULT 'MATRICULA',
 
+    -- 🔥 AHORA EL CICLO ES POR CURSO
+    tipo_ciclo VARCHAR(50) NOT NULL,
+
     monto_matricula DECIMAL(10,2) DEFAULT 0.00,
     monto_pagado DECIMAL(10,2) DEFAULT 0.00,
 
-    -- NUEVO
     fecha_matricula DATE NOT NULL,
     fecha_inicio DATE,
 
@@ -176,7 +172,7 @@ CREATE TABLE matriculas (
 );
 
 -- ======================================
--- TABLA PRACTICANTES
+-- PRÁCTICANTES
 -- ======================================
 
 CREATE TABLE practicantes (
@@ -189,11 +185,7 @@ CREATE TABLE practicantes (
 
     id_carrera INT,
 
-    tipo_horario ENUM(
-        'NORMAL',
-        'FLEXIBLE'
-    ) DEFAULT 'NORMAL',
-
+    tipo_horario ENUM('NORMAL','FLEXIBLE') DEFAULT 'NORMAL',
     horario TEXT,
 
     edad INT,
@@ -234,7 +226,7 @@ CREATE TABLE promociones (
 );
 
 -- ======================================
--- MATRICULAS PROMOCIONES
+-- MATRÍCULAS PROMOCIONES
 -- ======================================
 
 CREATE TABLE matriculas_promociones (
@@ -252,10 +244,6 @@ CREATE TABLE matriculas_promociones (
         REFERENCES promociones(id_promocion)
 );
 
--- ======================================
--- INSERTAR PROMOCIÓN "Inscripción Doble"
--- ======================================
- 
 INSERT INTO promociones (
     nombre_promocion,
     descripcion,
@@ -264,27 +252,23 @@ INSERT INTO promociones (
     activa
 ) VALUES (
     'Inscripción Doble',
-    'Aplica cuando un alumno se inscribe en dos cursos diferentes, o cuando dos alumnos se matriculan a la vez. Ciclo Normal: S/100/mes (en vez de S/150). Ciclo Acelerado: S/200/mes (en vez de S/250).',
+    'Descuento por múltiples matrículas o inscripción simultánea.',
     CURDATE(),
     NULL,
     TRUE
 );
 
 -- ======================================
--- ASISTENCIAS ALUMNOS
+-- ASISTENCIAS
 -- ======================================
 
 CREATE TABLE asistencias (
     id_asistencia INT AUTO_INCREMENT PRIMARY KEY,
-
     id_alumno INT NOT NULL,
     fecha DATE NOT NULL,
-
     hora_entrada TIME,
     hora_salida TIME,
-
     estado VARCHAR(20) DEFAULT 'Pendiente',
-
     tareas_asignadas TEXT,
     tareas_terminadas TEXT,
 
@@ -293,20 +277,16 @@ CREATE TABLE asistencias (
 );
 
 -- ======================================
--- ASISTENCIAS PRACTICANTES
+-- PRÁCTICANTES ASISTENCIA
 -- ======================================
 
 CREATE TABLE asistencias_practicantes (
     id_asistencia INT AUTO_INCREMENT PRIMARY KEY,
-
     id_practicante INT NOT NULL,
     fecha DATE NOT NULL,
-
     hora_entrada TIME,
     hora_salida TIME,
-
     estado VARCHAR(20) DEFAULT 'Pendiente',
-
     tareas_asignadas TEXT,
     tareas_terminadas TEXT,
     observacion TEXT,
@@ -320,7 +300,6 @@ CREATE TABLE asistencias_practicantes (
 -- ======================================
 
 CREATE TABLE planes_pago (
-
     id_plan INT AUTO_INCREMENT PRIMARY KEY,
 
     id_matricula INT NOT NULL,
@@ -330,8 +309,8 @@ CREATE TABLE planes_pago (
     porcentaje_descuento DECIMAL(5,2) DEFAULT 0,
 
     monto_final DECIMAL(10,2) NOT NULL,
-
     cantidad_cuotas INT NOT NULL,
+
     es_becado BOOLEAN DEFAULT FALSE,
 
     fecha_inicio DATE,
@@ -343,15 +322,11 @@ CREATE TABLE planes_pago (
         REFERENCES matriculas(id_matricula)
 );
 
-CREATE INDEX idx_plan_matricula
-ON planes_pago(id_matricula);
-
 -- ======================================
 -- CUOTAS
 -- ======================================
 
 CREATE TABLE cuotas (
-
     id_cuota INT AUTO_INCREMENT PRIMARY KEY,
 
     id_plan INT NOT NULL,
@@ -364,7 +339,6 @@ CREATE TABLE cuotas (
     fecha_pago DATE,
 
     metodo_pago VARCHAR(50),
-
     dias_gracia INT DEFAULT 0,
     estado VARCHAR(50) DEFAULT 'Pendiente',
 
@@ -374,15 +348,11 @@ CREATE TABLE cuotas (
         REFERENCES planes_pago(id_plan)
 );
 
-CREATE INDEX idx_cuotas_plan
-ON cuotas(id_plan);
-
 -- ======================================
 -- MOVIMIENTOS FINANCIEROS
 -- ======================================
 
 CREATE TABLE movimientos_financieros (
-
     id_movimiento INT AUTO_INCREMENT PRIMARY KEY,
 
     id_alumno INT NOT NULL,
@@ -390,11 +360,9 @@ CREATE TABLE movimientos_financieros (
     id_cuota INT,
 
     tipo_movimiento VARCHAR(50) NOT NULL,
-
     monto DECIMAL(10,2) NOT NULL,
 
     fecha DATE DEFAULT CURRENT_DATE,
-
     observacion TEXT,
 
     numero_boleta VARCHAR(50),
@@ -409,6 +377,5 @@ CREATE TABLE movimientos_financieros (
     FOREIGN KEY (id_cuota)
         REFERENCES cuotas(id_cuota)
 );
-
 
 

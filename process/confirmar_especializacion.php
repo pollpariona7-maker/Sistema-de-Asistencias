@@ -16,9 +16,8 @@ try {
 
     // Verificar que sea especialización
     $sqlCheckCiclo = "
-        SELECT a.tipo_ciclo, m.monto_matricula, m.monto_pagado
+        SELECT m.tipo_ciclo, m.monto_matricula, m.monto_pagado
         FROM matriculas m
-        INNER JOIN alumnos a ON m.id_alumno = a.id_alumno
         WHERE m.id_matricula = ?
     ";
     $stmtCheckCiclo = $pdo->prepare($sqlCheckCiclo);

@@ -52,10 +52,7 @@ try {
             throw new Exception("Este alumno ya está matriculado en el grupo seleccionado");
         }
 
-        if ($tipo_ciclo) {
-            $stmt = $pdo->prepare("UPDATE alumnos SET tipo_ciclo = ? WHERE id_alumno = ?");
-            $stmt->execute([$tipo_ciclo, $id_alumno_existente]);
-        }
+        $tipo_ciclo = $tipo_ciclo ?: 'Normal';
 
         $monto_matricula = 50.00;
         $stmt = $pdo->prepare(" 
@@ -63,12 +60,13 @@ try {
                 id_alumno,
                 id_grupo,
                 tipo,
+                tipo_ciclo,
                 monto_matricula,
                 estado,
                 fecha_matricula,
                 fecha_inicio
             ) VALUES (
-                ?, ?, ?, ?, ?, ?, ?
+                ?, ?, ?, ?, ?, ?, ?, ?
             )
         ");
 
@@ -76,6 +74,7 @@ try {
             $id_alumno_existente,
             $id_grupo,
             'MATRICULA',
+            $tipo_ciclo,
             $monto_matricula,
             'Activo',
             $fecha_matricula,
@@ -144,10 +143,9 @@ try {
             dni_apoderado,
             correo_apoderado,
             notificar_emergencia,
-            tipo_ciclo,
             medio_captacion
         ) VALUES (
-            ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+            ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
         )
     ");
 
@@ -165,7 +163,6 @@ try {
         $dni_apoderado,
         $correo_apoderado,
         $notificar_emergencia,
-        $tipo_ciclo,
         $medio_captacion
     ]);
 
@@ -178,12 +175,13 @@ try {
             id_alumno,
             id_grupo,
             tipo,
+            tipo_ciclo,
             monto_matricula,
             estado,
             fecha_matricula,
             fecha_inicio
         ) VALUES (
-            ?, ?, ?, ?, ?, ?, ?
+            ?, ?, ?, ?, ?, ?, ?, ?
         )
     ");
 
@@ -191,6 +189,7 @@ try {
         $id_alumno,
         $id_grupo,
         'MATRICULA',
+        $tipo_ciclo,
         $monto_matricula,
         'Activo',
         $fecha_matricula,
@@ -209,17 +208,20 @@ try {
             throw new Exception("El segundo grupo seleccionado no existe");
         }
 
+        $segundo_tipo_ciclo = $segundo_tipo_ciclo ?: $tipo_ciclo;
+
         $stmt = $pdo->prepare(" 
             INSERT INTO matriculas (
                 id_alumno,
                 id_grupo,
                 tipo,
+                tipo_ciclo,
                 monto_matricula,
                 estado,
                 fecha_matricula,
                 fecha_inicio
             ) VALUES (
-                ?, ?, ?, ?, ?, ?, ?
+                ?, ?, ?, ?, ?, ?, ?, ?
             )
         ");
 
@@ -227,16 +229,12 @@ try {
             $id_alumno,
             $segundo_id_grupo,
             'MATRICULA',
+            $segundo_tipo_ciclo,
             $monto_matricula,
             'Activo',
             $segundo_fecha_matricula,
             $segundo_fecha_inicio
         ]);
-
-        if ($segundo_tipo_ciclo) {
-            $stmt = $pdo->prepare("UPDATE alumnos SET tipo_ciclo = ? WHERE id_alumno = ?");
-            $stmt->execute([$segundo_tipo_ciclo, $id_alumno]);
-        }
     }
 
     $pdo->commit();

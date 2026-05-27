@@ -503,6 +503,7 @@ function renderCuotas(){
         let estadoGeneral = cuotasPagadas === totalCuotas ? "Pagado" : "Pendiente";
         let colorGeneral  = estadoGeneral === "Pagado" ? "bg-green-100 text-green-800 border-green-300" : "bg-yellow-100 text-yellow-800 border-yellow-300";
         let safeId        = "alumno_" + alumnoIndex;
+        let totalMonto    = alumno.cuotas.reduce((sum, c) => sum + parseFloat(c.monto_cuota || 0), 0);
 
         tabla.innerHTML += `
         <tr class="border-b border-gray-200 bg-gray-50 cursor-pointer hover:bg-gray-100 transition-colors"
@@ -518,9 +519,13 @@ function renderCuotas(){
             <td class="p-3 text-center">
                 <span class="text-xs bg-blue-100 px-2 py-1 rounded font-medium">${totalCuotas} cuota${totalCuotas !== 1 ? 's' : ''}</span>
             </td>
+            <td class="p-3 text-center font-mono text-sm text-gray-700">
+                S/ ${totalMonto.toFixed(2)}
+            </td>
             <td class="p-3 text-center">
                 <span class="text-xs bg-green-100 text-green-800 px-2 py-1 rounded font-medium">${cuotasPagadas}/${totalCuotas}</span>
             </td>
+            <td class="p-3 text-center text-gray-500">&ndash;</td>
             <td class="p-3 text-center">
                 <span class="px-2 py-1 rounded text-xs font-medium border ${colorGeneral}">${estadoGeneral}</span>
             </td>
@@ -586,12 +591,13 @@ function renderCuotas(){
 
             tabla.innerHTML += `
             <tr class="border-b border-gray-100 cuota-row-${safeId} hover:bg-gray-50 transition-colors" style="display:none;">
-                <td class="p-2 pl-8 text-gray-600">
+                <td class="p-2"></td>
+                <td class="p-2"></td>
+                <td class="p-2"></td>
+                <td class="p-2"></td>
+                <td class="p-2 text-gray-600">
                     <span class="text-sm">└─ ${c.numero_cuota == 0 ? 'Matrícula' : 'Cuota ' + c.numero_cuota}</span>
                 </td>
-                <td class="p-2"></td>
-                <td class="p-2"></td>
-                <td class="p-2"></td>
                 <td class="p-2 text-right font-semibold text-gray-900">S/ ${parseFloat(c.monto_cuota || 0).toFixed(2)}</td>
                 <td class="p-2 text-right text-gray-700">S/ ${parseFloat(c.monto_pagado || 0).toFixed(2)}</td>
                 <td class="p-2 text-center text-sm text-gray-700">${c.fecha_vencimiento ? new Date(c.fecha_vencimiento).toLocaleDateString('es-ES') : 'N/A'}</td>

@@ -40,7 +40,6 @@ try {
 
     $contacto_pago = $_POST['contacto_pago'] ?? '';
 
-    $tipo_ciclo = $_POST['tipo_ciclo'] ?? '';
     $medio_captacion = $_POST['medio_captacion'] ?? '';
 
     /* =========================
@@ -52,6 +51,7 @@ try {
 
     $fecha_matricula = $_POST['fecha_matricula'] ?? [];
     $fecha_inicio = $_POST['fecha_inicio'] ?? [];
+    $tipo_ciclo_matricula = $_POST['tipo_ciclo'] ?? [];
 
     /* =========================
        TRANSACCIÓN
@@ -85,7 +85,6 @@ try {
 
         contacto_pago = ?,
 
-        tipo_ciclo = ?,
         medio_captacion = ?
 
     WHERE id_alumno = ?
@@ -112,7 +111,6 @@ try {
 
         $contacto_pago,
 
-        $tipo_ciclo,
         $medio_captacion,
 
         $id
@@ -133,6 +131,9 @@ try {
         $fechaInicio =
             $fecha_inicio[$index] ?? null;
 
+        $tipoCiclo =
+            $tipo_ciclo_matricula[$index] ?? null;
+
         if(!$grupo){
             continue;
         }
@@ -143,7 +144,8 @@ try {
 
             id_grupo = ?,
             fecha_matricula = ?,
-            fecha_inicio = ?
+            fecha_inicio = ?,
+            tipo_ciclo = ?
 
         WHERE id_matricula = ?
         ");
@@ -153,6 +155,7 @@ try {
             $grupo,
             $fechaMatricula,
             $fechaInicio,
+            $tipoCiclo,
             $matricula
 
         ]);
@@ -165,12 +168,7 @@ try {
 
     $pdo->commit();
 
-    header("
-    Location:
-    ../public/registro_alumnos.php
-    ?success=Alumno actualizado correctamente
-    ");
-
+    header("Location: ../public/registro_alumnos.php?success=Alumno actualizado correctamente");
     exit;
 
 } catch(Exception $e){
@@ -179,12 +177,7 @@ try {
         $pdo->rollBack();
     }
 
-    header("
-    Location:
-    ../public/registro_alumnos.php
-    ?error=" . urlencode($e->getMessage())
-    );
-
+    header("Location: ../public/registro_alumnos.php?error=" . urlencode($e->getMessage()));
     exit;
 
 }

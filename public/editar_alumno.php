@@ -47,6 +47,7 @@ SELECT
     m.id_grupo,
     m.fecha_matricula,
     m.fecha_inicio,
+    m.tipo_ciclo,
 
     g.nombre_grupo,
     g.id_curso,
@@ -193,28 +194,6 @@ Apoderado
 Datos Académicos
 </h3>
 
-<label>Tipo Ciclo</label>
-
-<select name="tipo_ciclo"
-class="w-full bg-gray-900 border border-gray-600 px-3 py-2 rounded">
-
-<option value="Normal"
-<?= $alumno['tipo_ciclo']=='Normal'?'selected':'' ?>>
-Normal
-</option>
-
-<option value="Acelerado"
-<?= $alumno['tipo_ciclo']=='Acelerado'?'selected':'' ?>>
-Acelerado
-</option>
-
-<option value="Especialización"
-<?= $alumno['tipo_ciclo']=='Especialización'?'selected':'' ?>>
-Especialización
-</option>
-
-</select>
-
 <label>Medio Captación</label>
 
 <input name="medio_captacion"
@@ -291,6 +270,29 @@ type="date"
 name="fecha_inicio[]"
 value="<?= $m['fecha_inicio'] ?>"
 class="w-full bg-gray-900 border border-gray-600 px-3 py-2 rounded">
+
+<label>Tipo Ciclo</label>
+
+<select
+name="tipo_ciclo[]"
+class="w-full bg-gray-900 border border-gray-600 px-3 py-2 rounded">
+
+<option value="Normal"
+<?= $m['tipo_ciclo']=='Normal'?'selected':'' ?>>
+Normal
+</option>
+
+<option value="Acelerado"
+<?= $m['tipo_ciclo']=='Acelerado'?'selected':'' ?>>
+Acelerado
+</option>
+
+<option value="Especialización"
+<?= $m['tipo_ciclo']=='Especialización'?'selected':'' ?>>
+Especialización
+</option>
+
+</select>
 
 </div>
 

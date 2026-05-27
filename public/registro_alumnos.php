@@ -29,6 +29,7 @@ SELECT
     a.*,
     CASE WHEN a.fecha_baja IS NULL THEN 'Activo' ELSE 'Baja' END AS estado,
     m.id_matricula,
+    m.tipo_ciclo,
     DATE_FORMAT(m.fecha_matricula, '%d/%m/%Y') AS fecha_matricula,
     DATE_FORMAT(m.fecha_inicio, '%d/%m/%Y') AS fecha_inicio,
     g.id_curso,
@@ -63,6 +64,7 @@ foreach ($rawAlumnos as $row) {
             'id_curso'        => $row['id_curso'],
             'nombre_curso'    => $row['nombre_curso'],
             'nombre_grupo'    => $row['nombre_grupo'],
+            'tipo_ciclo'      => $row['tipo_ciclo'],
             'fecha_matricula' => $row['fecha_matricula'],
             'fecha_inicio'    => $row['fecha_inicio'],
         ];
@@ -1232,10 +1234,10 @@ function exportarExcel(){
         <th>Correo Apoderado</th>
         <th>Contacto Pago</th>
         <th>Emergencia</th>
-        <th>Ciclo</th>
         <th>Captación</th>
         <th>Curso</th>
         <th>Grupo</th>
+        <th>Ciclo por Curso</th>
         <th>Fecha Matrícula</th>
         <th>Fecha Inicio</th>
         <th>Fecha Baja</th>
@@ -1262,10 +1264,10 @@ function exportarExcel(){
                     <td>${a.correo_apoderado ?? ''}</td>
                     <td>${a.contacto_pago ?? ''}</td>
                     <td>${a.notificar_emergencia ?? ''}</td>
-                    <td>${a.tipo_ciclo ?? ''}</td>
                     <td>${a.medio_captacion ?? ''}</td>
                     <td>${mat.nombre_curso ?? ''}</td>
                     <td>${mat.nombre_grupo ?? ''}</td>
+                    <td>${mat.tipo_ciclo ?? ''}</td>
                     <td>${mat.fecha_matricula ?? ''}</td>
                     <td>${mat.fecha_inicio ?? ''}</td>
                     <td>${a.fecha_baja ?? ''}</td>
@@ -1289,8 +1291,8 @@ function exportarExcel(){
                 <td>${a.correo_apoderado ?? ''}</td>
                 <td>${a.contacto_pago ?? ''}</td>
                 <td>${a.notificar_emergencia ?? ''}</td>
-                <td>${a.tipo_ciclo ?? ''}</td>
                 <td>${a.medio_captacion ?? ''}</td>
+                <td>—</td>
                 <td>—</td>
                 <td>—</td>
                 <td>—</td>
@@ -1332,11 +1334,12 @@ function exportarPDFAlumno(id){
             <tr>
                 <td style="padding:8px; border:1px solid #ddd;">${mat.nombre_curso ?? '—'}</td>
                 <td style="padding:8px; border:1px solid #ddd;">${mat.nombre_grupo ?? '—'}</td>
+                <td style="padding:8px; border:1px solid #ddd;">${mat.tipo_ciclo ?? '—'}</td>
                 <td style="padding:8px; border:1px solid #ddd;">${mat.fecha_matricula ?? '—'}</td>
                 <td style="padding:8px; border:1px solid #ddd;">${mat.fecha_inicio ?? '—'}</td>
             </tr>
         `).join('')
-        : `<tr><td colspan="4" style="padding:8px; text-align:center; border:1px solid #ddd;">Sin matrículas registradas.</td></tr>`;
+        : `<tr><td colspan="5" style="padding:8px; text-align:center; border:1px solid #ddd;">Sin matrículas registradas.</td></tr>`;
 
     // Lista comprimida de cursos y fechas para el encabezado (mostrar todas las matrículas)
     const cursosList = alumno.matriculas && alumno.matriculas.length > 0
@@ -1488,19 +1491,17 @@ function exportarPDFAlumno(id){
 
             <tr>
                 <td style="padding:8px 6px; font-weight:700;">
-                    Ciclo:
-                </td>
-
-                <td style="padding:8px 6px;">
-                    ${alumno.tipo_ciclo ?? ''}
-                </td>
-
-                <td style="padding:8px 6px; font-weight:700;">
                     Captación:
                 </td>
 
                 <td style="padding:8px 6px;">
                     ${alumno.medio_captacion ?? ''}
+                </td>
+
+                <td style="padding:8px 6px; font-weight:700;">
+                </td>
+
+                <td style="padding:8px 6px;">
                 </td>
             </tr>
 
@@ -1524,6 +1525,7 @@ function exportarPDFAlumno(id){
                 <tr style="background:#f4f4f4;">
                     <th style="padding:8px; border:1px solid #ddd; text-align:left;">Curso</th>
                     <th style="padding:8px; border:1px solid #ddd; text-align:left;">Grupo</th>
+                    <th style="padding:8px; border:1px solid #ddd; text-align:left;">Ciclo</th>
                     <th style="padding:8px; border:1px solid #ddd; text-align:left;">Fecha Matrícula</th>
                     <th style="padding:8px; border:1px solid #ddd; text-align:left;">Fecha Inicio</th>
                 </tr>
@@ -1744,9 +1746,9 @@ function exportarPDF(){
                     <td>${a.telefonopadres ?? ''}</td>
                     <td>${a.telefonoapoderado ?? ''}</td>
                     <td>${a.contacto_pago ?? ''}</td>
-                    <td>${a.tipo_ciclo ?? ''}</td>
                     <td>${mat.nombre_curso ?? ''}</td>
                     <td>${mat.nombre_grupo ?? ''}</td>
+                    <td>${mat.tipo_ciclo ?? ''}</td>
                     <td>${mat.fecha_matricula ?? ''}</td>
                     <td>${mat.fecha_inicio ?? ''}</td>
                     <td>${a.fecha_baja && a.fecha_baja.trim() !== '' ? a.fecha_baja : '—'}</td>
@@ -1764,7 +1766,7 @@ function exportarPDF(){
                 <td>${a.telefonopadres ?? ''}</td>
                 <td>${a.telefonoapoderado ?? ''}</td>
                 <td>${a.contacto_pago ?? ''}</td>
-                <td>${a.tipo_ciclo ?? ''}</td>
+                <td>—</td>
                 <td>—</td>
                 <td>—</td>
                 <td>—</td>
@@ -1838,9 +1840,9 @@ function exportarPDF(){
                     <th style="padding:5px;">Padres</th>
                     <th style="padding:5px;">Apoderado</th>
                     <th style="padding:5px;">Pago</th>
-                    <th style="padding:5px;">Ciclo</th>
                     <th style="padding:5px;">Curso</th>
                     <th style="padding:5px;">Grupo</th>
+                    <th style="padding:5px;">Ciclo</th>
                     <th style="padding:5px;">Fecha Matrícula</th>
                     <th style="padding:5px;">Fecha Inicio</th>
                     <th style="padding:5px;">Baja</th>

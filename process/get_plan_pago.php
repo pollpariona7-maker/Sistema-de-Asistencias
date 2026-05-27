@@ -25,8 +25,8 @@ try {
  
             a.id_alumno,
             a.nombre AS alumno,
-            a.tipo_ciclo,
- 
+            m.tipo_ciclo,
+
             g.nombre_grupo,
             c.nombre_curso
  
