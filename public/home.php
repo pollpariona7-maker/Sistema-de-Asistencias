@@ -11,11 +11,11 @@ $pdo = require __DIR__ . '/../config/db.php';
 // DATOS DINÁMICOS
 // =================
 
-// Alumnos registrados esta semana
+// Alumnos registrados esta semana (usando la fecha de matrícula)
 $stmt = $pdo->prepare("
-    SELECT COUNT(*) as total
-    FROM alumnos
-    WHERE fecha_registro >= DATE_SUB(CURDATE(), INTERVAL WEEKDAY(CURDATE()) DAY)
+    SELECT COUNT(DISTINCT m.id_alumno) as total
+    FROM matriculas m
+    WHERE m.fecha_matricula >= DATE_SUB(CURDATE(), INTERVAL WEEKDAY(CURDATE()) DAY)
 ");
 $stmt->execute();
 $alumnos_semana = $stmt->fetch()['total'];
@@ -44,11 +44,13 @@ $ausentes_semana = $asistencias['ausentes'];
 $total_asistencias = $presentes_semana + $ausentes_semana;
 $porcentaje_asistencia = $total_asistencias > 0 ? round(($presentes_semana / $total_asistencias) * 100) : 0;
 
-// Últimos alumnos registrados esta semana
+// Últimos alumnos registrados esta semana (según su última matrícula)
 $stmt = $pdo->prepare("
-    SELECT nombre, fecha_registro
-    FROM alumnos
-    WHERE fecha_registro >= DATE_SUB(CURDATE(), INTERVAL WEEKDAY(CURDATE()) DAY)
+    SELECT a.nombre, MAX(m.fecha_matricula) as fecha_registro
+    FROM alumnos a
+    INNER JOIN matriculas m ON m.id_alumno = a.id_alumno
+    WHERE m.fecha_matricula >= DATE_SUB(CURDATE(), INTERVAL WEEKDAY(CURDATE()) DAY)
+    GROUP BY a.id_alumno, a.nombre
     ORDER BY fecha_registro DESC
     LIMIT 5
 ");

@@ -56,6 +56,7 @@ foreach ($rawAlumnos as $row) {
         $alumnos[$idAlumno]['grupo_list'] = [];
         $alumnos[$idAlumno]['matricula_fecha_list'] = [];
         $alumnos[$idAlumno]['inicio_fecha_list'] = [];
+        $alumnos[$idAlumno]['ciclo_list'] = [];
     }
 
     if ($row['id_matricula']) {
@@ -84,6 +85,10 @@ foreach ($rawAlumnos as $row) {
         if ($row['fecha_inicio']) {
             $alumnos[$idAlumno]['inicio_fecha_list'][] = $row['fecha_inicio'];
         }
+
+        if ($row['tipo_ciclo']) {
+            $alumnos[$idAlumno]['ciclo_list'][] = $row['tipo_ciclo'];
+        }
     }
 }
 
@@ -92,12 +97,14 @@ foreach ($alumnos as &$alumno) {
     $alumno['nombre_grupo'] = implode(', ', array_unique($alumno['grupo_list']));
     $alumno['fecha_matricula'] = implode(', ', array_unique($alumno['matricula_fecha_list']));
     $alumno['fecha_inicio'] = implode(', ', array_unique($alumno['inicio_fecha_list']));
+    $alumno['tipo_ciclo'] = implode(', ', array_unique($alumno['ciclo_list']));
 
     unset(
         $alumno['curso_list'],
         $alumno['grupo_list'],
         $alumno['matricula_fecha_list'],
-        $alumno['inicio_fecha_list']
+        $alumno['inicio_fecha_list'],
+        $alumno['ciclo_list']
     );
 }
 
@@ -803,6 +810,7 @@ ob_start();
                                             <tr>
                                                 <th class="p-2">Curso</th>
                                                 <th class="p-2">Grupo</th>
+                                                <th class="p-2">Ciclo</th>
                                                 <th class="p-2">Fecha Matrícula</th>
                                                 <th class="p-2">Fecha Inicio</th>
                                                 <th class="p-2">Acciones</th>
@@ -813,6 +821,7 @@ ob_start();
                                                 <tr class="border-t">
                                                     <td class="p-2"><?= htmlspecialchars($mat['nombre_curso'] ?? '-') ?></td>
                                                     <td class="p-2"><?= htmlspecialchars($mat['nombre_grupo'] ?? '-') ?></td>
+                                                    <td class="p-2"><?= htmlspecialchars($mat['tipo_ciclo'] ?? '-') ?></td>
                                                     <td class="p-2"><?= $mat['fecha_matricula'] ?: '—' ?></td>
                                                     <td class="p-2"><?= $mat['fecha_inicio'] ?: '—' ?></td>
                                                     <td class="p-2 flex gap-2 flex-wrap">
