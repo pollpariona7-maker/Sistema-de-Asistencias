@@ -310,12 +310,24 @@ let montoTotalActual = 0;
 
 let planMatriculaActual = null;
 let promosDisponibles   = [];
+let highlightedAlumnoId = null;
+let highlightTimer      = null;
+
+function syncFocusAlumnoFromQuery(){
+    const params = new URLSearchParams(window.location.search);
+    const focusAlumno = params.get('focus_alumno');
+
+    if(focusAlumno){
+        highlightedAlumnoId = String(focusAlumno);
+    }
+}
 
 // =========================
 // FETCH MATRÍCULAS
 // =========================
 
 function fetchMatriculas(){
+    syncFocusAlumnoFromQuery();
     fetch("../process/get_matriculas_pendientes.php")
     .then(res => res.json())
     .then(res => {
@@ -331,6 +343,8 @@ function fetchMatriculas(){
 // =========================
 
 function fetchCuotas(){
+    syncFocusAlumnoFromQuery();
+
     fetch("../process/get_cuotas.php")
     .then(res => res.json())
     .then(res => {
@@ -376,11 +390,12 @@ function renderMatriculas(){
             return sum + (isNaN(pendiente) ? 0 : pendiente);
         }, 0);
 
+        const isHighlighted = String(highlightedAlumnoId) === String(grupo.alumnoId ?? '');
         const tipos = [...new Set(items.map(item => item.tipo_ciclo))].join(", ");
         const safeId = `matricula_${grupo.alumno.replace(/[^a-zA-Z0-9]/g, '_').toLowerCase()}`;
 
         tabla.innerHTML += `
-        <tr class="border-t bg-gray-50 hover:bg-gray-100">
+        <tr class="border-t hover:bg-gray-100 ${isHighlighted ? 'bg-amber-50 ring-2 ring-amber-400' : 'bg-gray-50'}" data-alumno-id="${grupo.alumnoId ?? ''}">
             <td class="p-2 text-left font-semibold text-gray-800">${grupo.alumno}</td>
             <td class="p-2">${items.length} matrícula${items.length !== 1 ? 's' : ''}</td>
             <td class="p-2 font-bold text-amber-700">S/ ${totalPendiente.toFixed(2)}</td>
@@ -449,8 +464,8 @@ function renderMatriculas(){
         }).join('');
 
         tabla.innerHTML += `
-        <tr class="matricula-row-${safeId}" style="display:none;">
-            <td colspan="6" class="p-3 bg-gray-50 border-t">
+        <tr class="matricula-row-${safeId}" style="${isHighlighted ? 'display: table-row;' : 'display:none;'}">
+            <td colspan="6" class="p-3 bg-gray-50 border-t ${isHighlighted ? 'ring-2 ring-amber-300' : ''}">
                 <div class="space-y-2 text-left">
                     <div class="mb-2">
                         <p class="text-xs font-bold uppercase tracking-wide text-gray-500">Detalle de matrículas</p>
@@ -575,11 +590,12 @@ function renderCuotas(){
         const alumnoDomId = String(alumno.id_alumno ?? alumnoIndex);
         const safeId = "alumno_" + String(alumnoDomId).replace(/[^a-zA-Z0-9]/g, '_');
         const totalMonto = alumnoRows.reduce((sum, c) => sum + parseFloat(c.monto_cuota || 0), 0);
+        const isHighlighted = String(highlightedAlumnoId) === String(alumno.id_alumno ?? '');
 
         tabla.innerHTML += `
-        <tr class="border-b border-gray-200 bg-gray-50" data-alumno-id="${alumno.id_alumno ?? ''}" data-detalle-id="detalleAlumno_${safeId}" data-safe-id="${safeId}">
+        <tr class="border-b border-gray-200 ${isHighlighted ? 'bg-amber-50' : 'bg-gray-50'}" data-alumno-id="${alumno.id_alumno ?? ''}" data-detalle-id="detalleAlumno_${safeId}" data-safe-id="${safeId}">
             <td colspan="10" class="p-0">
-                <div class="bg-gray-50">
+                <div class="${isHighlighted ? 'ring-2 ring-amber-400 border-l-4 border-amber-500 bg-amber-50 transition-all duration-300' : 'bg-gray-50'}">
                     <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 p-3 cursor-pointer hover:bg-gray-100 transition-colors"
                         onclick="toggleAlumnoDetalle('${safeId}')">
                         <div class="grid md:grid-cols-12 gap-3 items-center w-full">
@@ -623,6 +639,8 @@ function renderCuotas(){
                             const matriculaSafeId = `matricula_${matricula.id_matricula || 'sinid'}_${safeId}`;
                             const pendienteMatricula = matriculaBase ? (parseFloat(matriculaBase.monto_cuota || 0) - parseFloat(matriculaBase.monto_pagado || 0)) : 0;
                             const fechaInicioMatricula = matriculaBase && matriculaBase.fecha_inicio ? new Date(matriculaBase.fecha_inicio + 'T00:00:00').toLocaleDateString('es-PE') : 'Sin definir';
+                            const matriculaPagada = matriculaBase ? parseFloat(matriculaBase.monto_pagado || 0) >= parseFloat(matriculaBase.monto_matricula || 0) : false;
+                            const requierePlan = !hasPlan && matriculaPagada;
                             const estadoPlan = hasPlan ? 'Plan creado' : 'Sin plan';
                             const colorPlan = hasPlan ? 'bg-green-100 text-green-800 border-green-300' : 'bg-yellow-100 text-yellow-800 border-yellow-300';
 
@@ -632,8 +650,8 @@ function renderCuotas(){
                                 accionPlan = `<span class="text-gray-400 text-xs font-medium">Solo lectura</span>`;
                             } else if (!hasPlan) {
                                 accionPlan = `<button onclick="abrirPlanGeneral(${matricula.id_matricula})"
-                                    class="bg-teal-600 text-white px-3 py-1 rounded text-xs font-semibold hover:bg-teal-700">
-                                    Crear Plan
+                                    class="${requierePlan ? 'bg-amber-600 hover:bg-amber-700' : 'bg-teal-600 hover:bg-teal-700'} text-white px-3 py-1 rounded text-xs font-semibold">
+                                    ${requierePlan ? 'Ahora crea el plan de pago' : 'Crear Plan'}
                                 </button>`;
                             } else {
                                 accionPlan = `<span class="px-2 py-1 rounded text-xs font-semibold border ${colorPlan}">${estadoPlan}</span>`;
@@ -673,6 +691,7 @@ function renderCuotas(){
                                         <p class="text-xs text-gray-500">
                                             Monto total del curso: S/ ${matriculaRows.reduce((sum, row) => sum + parseFloat(row.monto_cuota || 0), 0).toFixed(2)}
                                         </p>
+                                        ${requierePlan ? `<p class="mt-2 inline-flex items-center rounded bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-800">Ahora crea el plan de pago</p>` : ''}
                                     </div>
 
                                     <div class="flex items-center gap-2 flex-wrap justify-end">
@@ -818,6 +837,20 @@ function toggleMatriculaCuotas(matriculaSafeId){
     button.innerText = isHidden ? 'Ver cuotas' : 'Ocultar cuotas';
 }
 
+function destacarAlumno(alumnoId, timeoutMs = 8000){
+    highlightedAlumnoId = String(alumnoId);
+
+    clearTimeout(highlightTimer);
+    highlightTimer = setTimeout(() => {
+        highlightedAlumnoId = null;
+        renderMatriculas();
+        renderCuotas();
+    }, timeoutMs);
+
+    renderMatriculas();
+    renderCuotas();
+}
+
 // =========================
 // BUSCADOR
 // =========================
@@ -947,9 +980,17 @@ function confirmarPago(){
             fetchMatriculas();
             fetchCuotas();
 
-            if(tipoSeleccionado === "matricula" && res.estado === "Pagada"){
-                if(confirm("Matrícula pagada correctamente.\n\n¿Deseas generar el voucher de pago?")){
-                    generarVoucher(id, 'matricula');
+            if(tipoSeleccionado === "matricula"){
+                const alumnoId = matriculas[seleccionado] && matriculas[seleccionado].id_alumno ? matriculas[seleccionado].id_alumno : null;
+
+                if(res.estado === "Pagada" && alumnoId){
+                    destacarAlumno(alumnoId, 10000);
+                }
+
+                if(res.estado === "Pagada"){
+                    if(confirm("Matrícula pagada correctamente.\nAhora crea el plan de pago.\n\n¿Deseas generar el voucher de pago?")){
+                        generarVoucher(id, 'matricula');
+                    }
                 }
             } else if(tipoSeleccionado === "cuota"){
                 if(res.estado === "Pagada"){
