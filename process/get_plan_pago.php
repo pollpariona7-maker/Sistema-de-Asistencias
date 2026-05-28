@@ -22,6 +22,7 @@ try {
             m.monto_matricula,
             m.monto_pagado,
             m.fecha_matricula,
+            m.fecha_inicio,
  
             a.id_alumno,
             a.nombre AS alumno,

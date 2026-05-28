@@ -83,7 +83,7 @@ try {
 
         $pdo->commit();
 
-        header("Location: ../public/registro_alumnos.php?success=Matrícula agregada correctamente");
+        header("Location: ../public/registro_alumnos.php?success=Matrícula agregada correctamente&id_alumno={$id_alumno_existente}");
         exit;
     }
 
@@ -239,7 +239,7 @@ try {
 
     $pdo->commit();
 
-    header("Location: ../public/registro_alumnos.php?success=Alumno registrado correctamente");
+    header("Location: ../public/registro_alumnos.php?success=Alumno registrado correctamente&id_alumno={$id_alumno}");
     exit;
 
 } catch (Exception $e) {

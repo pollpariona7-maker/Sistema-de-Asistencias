@@ -11,11 +11,13 @@ $sql = "
 SELECT
 
 m.id_matricula,
+a.id_alumno,
 a.nombre AS alumno,
 m.tipo_ciclo,
 
 m.monto_matricula,
 m.monto_pagado,
+m.fecha_inicio,
 
 DATE_ADD(
 m.fecha_matricula,

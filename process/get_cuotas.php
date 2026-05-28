@@ -21,10 +21,12 @@ c.monto_pagado,
 c.fecha_vencimiento,
 c.estado,
 
+a.id_alumno,
 a.nombre AS alumno,
 a.dni,
 a.telefono,
 m.fecha_matricula AS fecha_matricula,
+m.fecha_inicio,
 
 cu.nombre_curso,
 g.nombre_grupo,
@@ -69,10 +71,12 @@ DATE_ADD(m.fecha_matricula, INTERVAL 7 DAY) AS fecha_vencimiento,
 
 'Pagada' AS estado,
 
+a.id_alumno,
 a.nombre AS alumno,
 a.dni,
 a.telefono,
 m.fecha_matricula AS fecha_matricula,
+m.fecha_inicio,
 
 cu.nombre_curso,
 g.nombre_grupo,

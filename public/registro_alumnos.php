@@ -119,6 +119,10 @@ $active = "registro";
 ob_start();
 ?>
 
+<?php
+    $idAlumnoContinuar = isset($_GET['id_alumno']) ? (int)$_GET['id_alumno'] : null;
+?>
+
 <!-- MENSAJES -->
 <?php if(isset($_GET['success'])): ?>
 <div id="alerta" class="fixed top-5 right-5 bg-green-500 text-white px-5 py-3 rounded shadow-lg z-50">
@@ -135,6 +139,19 @@ ob_start();
 <h2 class="text-3xl font-bold text-gray-800 mb-6">
     Gestión de Alumnos
 </h2>
+
+<?php if($idAlumnoContinuar): ?>
+<div class="mb-6 rounded-xl border border-teal-200 bg-teal-50 p-4 flex items-center justify-between gap-4">
+    <div>
+        <p class="text-sm font-semibold text-teal-800">Registro completado</p>
+        <p class="text-sm text-teal-700">Puedes continuar con la gestión de cuotas del alumno recién registrado.</p>
+    </div>
+    <a href="control_cuotas.php?focus_alumno=<?= $idAlumnoContinuar ?>"
+       class="inline-flex items-center justify-center rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700">
+        Continuar a cuotas
+    </a>
+</div>
+<?php endif; ?>
 
 <!-- ========================= -->
 <!-- TABS -->

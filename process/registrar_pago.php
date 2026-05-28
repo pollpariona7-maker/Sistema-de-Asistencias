@@ -49,6 +49,8 @@ if ($numero_cuota == 0) {
         throw new Exception("La matrícula ya está pagada");
     }
 
+    $fecha_inicio = trim($_POST['fecha_inicio'] ?? '') ?: null;
+
     // Si no se especificó monto, paga el total restante
     $monto_a_pagar = $monto_pagar ?? $monto_restante;
 
@@ -67,11 +69,11 @@ if ($numero_cuota == 0) {
     // para no mezclar con el estado de pago
     $sql = "
         UPDATE matriculas
-        SET monto_pagado = ?, estado = 'Activo'
+        SET monto_pagado = ?, estado = 'Activo', fecha_inicio = COALESCE(?, fecha_inicio)
         WHERE id_matricula = ?
     ";
     $stmt = $pdo->prepare($sql);
-    $stmt->execute([$nuevo_pagado, $id_cuota]);
+    $stmt->execute([$nuevo_pagado, $fecha_inicio, $id_cuota]);
 
     // Movimiento financiero
     $sql = "

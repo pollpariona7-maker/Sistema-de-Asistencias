@@ -49,9 +49,9 @@ ob_start();
 <table class="min-w-full text-center">
 <thead class="bg-gray-100">
 <tr>
-<th class="p-2">Alumno</th>
-<th class="p-2">Tipo</th>
-<th class="p-2">Monto Matrícula</th>
+<th class="p-2 text-left">Alumno</th>
+<th class="p-2">Matriculas</th>
+<th class="p-2">Total pendiente</th>
 <th class="p-2">Vencimiento</th>
 <th class="p-2">Estado</th>
 <th class="p-2">Acción</th>
@@ -144,6 +144,11 @@ ob_start();
 
 <label class="font-semibold">Fecha de pago</label>
 <input type="date" id="fechaPago" class="w-full border px-3 py-2 mb-3 rounded">
+
+<div id="fechaInicioWrap" class="hidden mb-3">
+    <label class="font-semibold">Fecha de inicio</label>
+    <input type="date" id="fechaInicio" class="w-full border px-3 py-2 rounded">
+</div>
 
 <label class="font-semibold">Método de pago</label>
 <select id="metodoPago" class="w-full border px-3 py-2 mb-4 rounded">
@@ -345,72 +350,115 @@ function renderMatriculas(){
     let tabla = document.getElementById("tablaMatriculas");
     tabla.innerHTML = "";
 
+    const grupos = {};
+
     matriculas.forEach((m, i) => {
+        const alumnoKey = String(m.id_alumno ?? m.alumno ?? "Sin alumno").trim().toLowerCase();
 
-        const esEspecializacion = m.tipo_ciclo === 'Especialización';
-
-        const badgeTipo = esEspecializacion
-            ? `<span class="bg-purple-200 px-2 py-1 rounded text-xs">
-                Especialización
-               </span>`
-            : `<span class="bg-blue-200 px-2 py-1 rounded text-xs">
-                Regular
-               </span>`;
-
-        let botonAccion = "";
-
-        // =========================
-        // SECRETARIO
-        // =========================
-
-        if (ROLE === "SECRETARIO") {
-
-            if (!esEspecializacion) {
-
-                botonAccion = `<button onclick="abrirModalMatricula(${i})"
-                    class="bg-blue-500 text-white px-2 py-1 rounded">
-                    Pagar
-                </button>`;
-
-            } else {
-
-                botonAccion = `<span class="text-gray-400 text-xs">
-                    No permitido
-                </span>`;
-
-            }
-
+        if(!grupos[alumnoKey]){
+            grupos[alumnoKey] = {
+                alumnoId: m.id_alumno ?? null,
+                alumno: m.alumno,
+                items: []
+            };
         }
 
-        // =========================
-        // ADMINISTRADOR
-        // =========================
+        grupos[alumnoKey].items.push({
+            ...m,
+            index: i
+        });
+    });
 
-        else {
+    Object.values(grupos).forEach((grupo) => {
+        const items = grupo.items;
+        const totalPendiente = items.reduce((sum, item) => {
+            const pendiente = (parseFloat(item.monto_matricula || 0) - parseFloat(item.monto_pagado || 0));
+            return sum + (isNaN(pendiente) ? 0 : pendiente);
+        }, 0);
 
-            botonAccion = esEspecializacion
-                ? `<button onclick="confirmarEspecializacion(${i})"
-                    class="bg-green-500 text-white px-2 py-1 rounded hover:bg-green-600">
-                    Confirmar
-                </button>`
-                : `<button onclick="abrirModalMatricula(${i})"
-                    class="bg-blue-500 text-white px-2 py-1 rounded">
-                    Pagar
-                </button>`;
-        }
+        const tipos = [...new Set(items.map(item => item.tipo_ciclo))].join(", ");
+        const safeId = `matricula_${grupo.alumno.replace(/[^a-zA-Z0-9]/g, '_').toLowerCase()}`;
 
         tabla.innerHTML += `
-        <tr class="border-t">
-            <td class="p-2">${m.alumno}</td>
-            <td class="p-2">${badgeTipo}</td>
-            <td class="p-2">S/ ${m.monto_matricula}</td>
-            <td class="p-2">${m.fecha_vencimiento}</td>
+        <tr class="border-t bg-gray-50 hover:bg-gray-100">
+            <td class="p-2 text-left font-semibold text-gray-800">${grupo.alumno}</td>
+            <td class="p-2">${items.length} matrícula${items.length !== 1 ? 's' : ''}</td>
+            <td class="p-2 font-bold text-amber-700">S/ ${totalPendiente.toFixed(2)}</td>
+            <td class="p-2">${items[0].fecha_vencimiento}</td>
             <td class="p-2">
-                <span class="bg-yellow-200 px-2 py-1 rounded">
-                    ${m.estado}
+                <span class="bg-yellow-200 px-2 py-1 rounded text-xs font-semibold">
+                    Pendiente
                 </span>
             </td>
-            <td class="p-2">${botonAccion}</td>
+            <td class="p-2">
+                <button type="button" onclick="toggleMatriculaDetalle('${safeId}')"
+                    class="bg-gray-700 text-white px-3 py-1 rounded text-xs font-medium hover:bg-gray-800">
+                    Ver detalle
+                </button>
+            </td>
+        </tr>
+        `;
+
+        const detalles = items.map((item) => {
+            const esEspecializacion = item.tipo_ciclo === 'Especialización';
+            const badgeTipo = esEspecializacion
+                ? `<span class="bg-purple-100 text-purple-800 px-2 py-1 rounded text-xs font-semibold">Especialización</span>`
+                : `<span class="bg-blue-100 text-blue-800 px-2 py-1 rounded text-xs font-semibold">Regular</span>`;
+
+            const pendiente = (parseFloat(item.monto_matricula || 0) - parseFloat(item.monto_pagado || 0)).toFixed(2);
+            const fechaInicio = item.fecha_inicio ? new Date(item.fecha_inicio + 'T00:00:00').toLocaleDateString('es-PE') : 'Sin definir';
+
+            let botonAccion = "";
+
+            if (ROLE === "SECRETARIO") {
+                if (esEspecializacion) {
+                    botonAccion = `<span class="text-gray-400 text-xs font-medium">No permitido</span>`;
+                } else {
+                    botonAccion = `<button onclick="abrirModalMatricula(${item.index})"
+                        class="bg-blue-500 text-white px-3 py-1 rounded text-xs font-semibold hover:bg-blue-600">
+                        Pagar
+                    </button>`;
+                }
+            } else {
+                botonAccion = esEspecializacion
+                    ? `<button onclick="confirmarEspecializacion(${item.index})"
+                        class="bg-green-500 text-white px-3 py-1 rounded text-xs font-semibold hover:bg-green-600">
+                        Confirmar plan
+                    </button>`
+                    : `<button onclick="abrirModalMatricula(${item.index})"
+                        class="bg-blue-500 text-white px-3 py-1 rounded text-xs font-semibold hover:bg-blue-600">
+                        Pagar
+                    </button>`;
+            }
+
+            return `
+            <div class="border rounded bg-white p-3 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+                <div class="space-y-1 text-left">
+                    <div class="flex items-center gap-2">
+                        <span class="font-semibold text-gray-800">Matrícula #${item.id_matricula}</span>
+                        ${badgeTipo}
+                    </div>
+                    <p class="text-sm text-gray-600">Pendiente: S/ ${pendiente} • Vencimiento: ${item.fecha_vencimiento}</p>
+                    <p class="text-xs text-gray-500">Fecha de inicio: ${fechaInicio} • Estado: ${item.estado} • Ciclo: ${item.tipo_ciclo}</p>
+                </div>
+                <div class="flex justify-end md:justify-center">
+                    ${botonAccion}
+                </div>
+            </div>
+            `;
+        }).join('');
+
+        tabla.innerHTML += `
+        <tr class="matricula-row-${safeId}" style="display:none;">
+            <td colspan="6" class="p-3 bg-gray-50 border-t">
+                <div class="space-y-2 text-left">
+                    <div class="mb-2">
+                        <p class="text-xs font-bold uppercase tracking-wide text-gray-500">Detalle de matrículas</p>
+                        <p class="text-xs text-gray-500">Tipos: ${tipos}</p>
+                    </div>
+                    ${detalles}
+                </div>
+            </td>
         </tr>
         `;
     });
@@ -423,7 +471,8 @@ function renderMatriculas(){
 // =========================
 
 function generarPDF(id_plan){
-    window.open("../process/plan_pago_pdf.php?id_plan=" + id_plan, "_blank");
+    const cacheBust = Date.now();
+    window.open("../process/plan_pago_pdf.php?id_plan=" + id_plan + "&cache_bust=" + cacheBust, "_blank");
 }
 
 function confirmarEspecializacion(i){
@@ -443,8 +492,9 @@ function confirmarEspecializacion(i){
             alert("Plan de pago creado exitosamente. Ahora puedes gestionar el pago en la tabla de cuotas.");
             fetchMatriculas();
             fetchCuotas();
-            // Abrir PDF del plan
-            window.open("../process/plan_pago_pdf.php?id_plan=" + res.id_plan, "_blank");
+            // Abrir PDF del plan con versión fresca
+            const cacheBust = Date.now();
+            window.open("../process/plan_pago_pdf.php?id_plan=" + res.id_plan + "&cache_bust=" + cacheBust, "_blank");
         } else {
             alert("Error: " + res.message);
         }
@@ -473,160 +523,299 @@ function renderCuotas(){
             (c.nombre_grupo || '').toLowerCase().includes(busqueda)
         )) return;
 
+        const alumnoKey = `${c.id_alumno ?? c.alumno ?? 'Sin alumno'}|${c.dni || 'N/A'}`;
 
-        if(!alumnosMap[c.alumno]){
-            alumnosMap[c.alumno] = {
-                nombre: c.alumno,
-                dni: c.dni,
-                nombre_curso: c.nombre_curso,
-                nombre_grupo: c.nombre_grupo,
-                id_matricula: c.id_matricula,
-                tiene_plan: c.tiene_plan,
-                id_plan: null,
-                cuotas: []
+        if(!alumnosMap[alumnoKey]){
+            alumnosMap[alumnoKey] = {
+                id_alumno: c.id_alumno ?? null,
+                nombre: c.alumno || 'Sin alumno',
+                dni: c.dni || 'N/A',
+                matriculas: {}
             };
         }
 
-        // Actualizar id_plan si viene de una cuota real
-        if(c.numero_cuota > 0 && c.id_plan){
-            alumnosMap[c.alumno].id_plan = c.id_plan;
+        const matriculaKey = String(c.id_matricula || `temp_${idx}`);
+
+        if(!alumnosMap[alumnoKey].matriculas[matriculaKey]){
+            alumnosMap[alumnoKey].matriculas[matriculaKey] = {
+                id_matricula: c.id_matricula,
+                curso: c.nombre_curso || 'N/A',
+                grupo: c.nombre_grupo || 'N/A',
+                rows: [],
+                planId: null,
+                tiene_plan: false
+            };
         }
 
-        alumnosMap[c.alumno].cuotas.push({ ...c, idx: idx });
+        const matricula = alumnosMap[alumnoKey].matriculas[matriculaKey];
+        matricula.rows.push({ ...c, idx: idx });
+
+        if(c.numero_cuota > 0 && c.id_plan){
+            matricula.planId = c.id_plan;
+        }
+
+        if(c.tiene_plan == 1 || c.numero_cuota > 0){
+            matricula.tiene_plan = true;
+        }
     });
 
     let alumnoIndex = 0;
-    Object.keys(alumnosMap).forEach(nombreAlumno => {
-        let alumno        = alumnosMap[nombreAlumno];
-        let totalCuotas   = alumno.cuotas.length;
-        let cuotasPagadas = alumno.cuotas.filter(c => c.estado === "Pagada").length;
-        let estadoGeneral = cuotasPagadas === totalCuotas ? "Pagado" : "Pendiente";
-        let colorGeneral  = estadoGeneral === "Pagado" ? "bg-green-100 text-green-800 border-green-300" : "bg-yellow-100 text-yellow-800 border-yellow-300";
-        let safeId        = "alumno_" + alumnoIndex;
-        let totalMonto    = alumno.cuotas.reduce((sum, c) => sum + parseFloat(c.monto_cuota || 0), 0);
+    Object.values(alumnosMap).forEach((alumno) => {
+        const matriculas = Object.values(alumno.matriculas);
+        const alumnoRows = matriculas.flatMap((matricula) => matricula.rows);
+        const totalCuotas = alumnoRows.length;
+        const cuotasPagadas = alumnoRows.filter(c => c.estado === "Pagada").length;
+        const cuotasParciales = alumnoRows.filter(c => c.estado === "Parcial").length;
+        const estadoGeneral = totalCuotas > 0 && cuotasPagadas === totalCuotas ? "Pagado" : cuotasParciales > 0 ? "Parcial" : "Pendiente";
+        const colorGeneral = estadoGeneral === "Pagado"
+            ? "bg-green-100 text-green-800 border-green-300"
+            : estadoGeneral === "Parcial"
+                ? "bg-orange-100 text-orange-800 border-orange-300"
+                : "bg-yellow-100 text-yellow-800 border-yellow-300";
+        const alumnoDomId = String(alumno.id_alumno ?? alumnoIndex);
+        const safeId = "alumno_" + String(alumnoDomId).replace(/[^a-zA-Z0-9]/g, '_');
+        const totalMonto = alumnoRows.reduce((sum, c) => sum + parseFloat(c.monto_cuota || 0), 0);
 
         tabla.innerHTML += `
-        <tr class="border-b border-gray-200 bg-gray-50 cursor-pointer hover:bg-gray-100 transition-colors"
-            onclick="toggleExpand('${safeId}')">
-            <td class="p-3 font-bold text-gray-900">${alumno.nombre}</td>
-            <td class="p-3 text-gray-700 font-mono text-sm">${alumno.dni || 'N/A'}</td>
-            <td class="p-3 text-gray-700">
-                <span class="bg-blue-100 text-blue-800 px-2 py-1 rounded text-xs font-medium">${alumno.nombre_curso || 'N/A'}</span>
-            </td>
-            <td class="p-3 text-gray-700">
-                <span class="bg-purple-100 text-purple-800 px-2 py-1 rounded text-xs font-medium">${alumno.nombre_grupo || 'N/A'}</span>
-            </td>
-            <td class="p-3 text-center">
-                <span class="text-xs bg-blue-100 px-2 py-1 rounded font-medium">${totalCuotas} cuota${totalCuotas !== 1 ? 's' : ''}</span>
-            </td>
-            <td class="p-3 text-center font-mono text-sm text-gray-700">
-                S/ ${totalMonto.toFixed(2)}
-            </td>
-            <td class="p-3 text-center">
-                <span class="text-xs bg-green-100 text-green-800 px-2 py-1 rounded font-medium">${cuotasPagadas}/${totalCuotas}</span>
-            </td>
-            <td class="p-3 text-center text-gray-500">&ndash;</td>
-            <td class="p-3 text-center">
-                <span class="px-2 py-1 rounded text-xs font-medium border ${colorGeneral}">${estadoGeneral}</span>
-            </td>
-            <td class="p-3 text-center">
-                <span id="expandIcon_${safeId}" class="text-lg cursor-pointer transition-transform">▼</span>
-                ${(ROLE === "ADMINISTRADOR" && alumno.id_plan) 
-                    ? `<button onclick="generarPDF(${alumno.id_plan})"
-                        class="bg-red-500 text-white px-2 py-1 rounded text-xs ml-2 hover:bg-red-600 transition-colors">
-                        PDF
-                    </button>` 
-                    : ''}
-            </td>
+        <tr class="border-b border-gray-200 bg-gray-50" data-alumno-id="${alumno.id_alumno ?? ''}" data-detalle-id="detalleAlumno_${safeId}" data-safe-id="${safeId}">
+            <td colspan="10" class="p-0">
+                <div class="bg-gray-50">
+                    <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 p-3 cursor-pointer hover:bg-gray-100 transition-colors"
+                        onclick="toggleAlumnoDetalle('${safeId}')">
+                        <div class="grid md:grid-cols-12 gap-3 items-center w-full">
+                            <div class="md:col-span-3">
+                                <p class="font-bold text-gray-900 text-left">${alumno.nombre}</p>
+                                <p class="text-xs text-gray-500">DNI: ${alumno.dni}</p>
+                            </div>
+                            <div class="md:col-span-2">
+                                <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+                                    ${matriculas.length} curso${matriculas.length !== 1 ? 's' : ''}
+                                </span>
+                            </div>
+                            <div class="md:col-span-2">
+                                <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-purple-100 text-purple-800">
+                                    ${totalCuotas} línea${totalCuotas !== 1 ? 's' : ''}
+                                </span>
+                            </div>
+                            <div class="md:col-span-2 font-mono text-sm text-gray-700">
+                                Total: S/ ${totalMonto.toFixed(2)}
+                            </div>
+                            <div class="md:col-span-1">
+                                <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-green-100 text-green-800">
+                                    ${cuotasPagadas}/${totalCuotas}
+                                </span>
+                            </div>
+                            <div class="md:col-span-1 text-center">
+                                <span class="px-2 py-1 rounded text-xs font-medium border ${colorGeneral}">${estadoGeneral}</span>
+                            </div>
+                            <div class="md:col-span-1 flex items-center justify-end gap-2">
+                                <span id="expandIcon_${safeId}" class="text-lg cursor-pointer transition-transform">▼</span>
+                            </div>
+                        </div>
+                    </div>
 
+                    <div id="detalleAlumno_${safeId}" class="hidden border-t bg-white p-4 space-y-3">
+                        ${matriculas.map((matricula) => {
+                            const matriculaRows = matricula.rows;
+                            const matriculaBase = matriculaRows.find((row) => row.numero_cuota === 0) || matriculaRows[0];
+                            const planRows = matriculaRows.filter((row) => row.numero_cuota > 0 && row.id_plan);
+                            const hasPlan = Boolean(matricula.planId || matricula.tiene_plan || planRows.length);
+                            const matriculaSafeId = `matricula_${matricula.id_matricula || 'sinid'}_${safeId}`;
+                            const pendienteMatricula = matriculaBase ? (parseFloat(matriculaBase.monto_cuota || 0) - parseFloat(matriculaBase.monto_pagado || 0)) : 0;
+                            const fechaInicioMatricula = matriculaBase && matriculaBase.fecha_inicio ? new Date(matriculaBase.fecha_inicio + 'T00:00:00').toLocaleDateString('es-PE') : 'Sin definir';
+                            const estadoPlan = hasPlan ? 'Plan creado' : 'Sin plan';
+                            const colorPlan = hasPlan ? 'bg-green-100 text-green-800 border-green-300' : 'bg-yellow-100 text-yellow-800 border-yellow-300';
+
+                            let accionPlan = '';
+
+                            if (ROLE === "SECRETARIO") {
+                                accionPlan = `<span class="text-gray-400 text-xs font-medium">Solo lectura</span>`;
+                            } else if (!hasPlan) {
+                                accionPlan = `<button onclick="abrirPlanGeneral(${matricula.id_matricula})"
+                                    class="bg-teal-600 text-white px-3 py-1 rounded text-xs font-semibold hover:bg-teal-700">
+                                    Crear Plan
+                                </button>`;
+                            } else {
+                                accionPlan = `<span class="px-2 py-1 rounded text-xs font-semibold border ${colorPlan}">${estadoPlan}</span>`;
+                            }
+
+                            let botonPdf = '';
+                            if (ROLE === "ADMINISTRADOR" && matricula.planId) {
+                                botonPdf = `<button onclick="generarPDF(${matricula.planId})"
+                                    class="bg-red-500 text-white px-3 py-1 rounded text-xs font-semibold hover:bg-red-600">
+                                    PDF
+                                </button>`;
+                            }
+
+                            let botonVerCuotas = '';
+                            if (hasPlan && planRows.length > 0) {
+                                botonVerCuotas = `<button type="button" id="toggleCuotas_${matriculaSafeId}" onclick="toggleMatriculaCuotas('${matriculaSafeId}')"
+                                    class="bg-gray-700 text-white px-3 py-1 rounded text-xs font-semibold hover:bg-gray-800">
+                                    Ver cuotas
+                                </button>`;
+                            }
+
+                            return `
+                            <div class="border rounded-lg bg-gray-50 p-4">
+                                <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+                                    <div class="space-y-1 text-left">
+                                        <div class="flex items-center gap-2 flex-wrap">
+                                            <span class="font-bold text-gray-800">Matrícula #${matricula.id_matricula}</span>
+                                            <span class="bg-blue-100 text-blue-800 px-2 py-1 rounded text-xs font-semibold">${matricula.curso}</span>
+                                            <span class="bg-purple-100 text-purple-800 px-2 py-1 rounded text-xs font-semibold">${matricula.grupo}</span>
+                                        </div>
+                                        <p class="text-sm text-gray-600">
+                                            Pendiente de matrícula: S/ ${pendienteMatricula.toFixed(2)}
+                                        </p>
+                                        <p class="text-xs text-gray-500">
+                                            Fecha de inicio: ${fechaInicioMatricula}
+                                        </p>
+                                        <p class="text-xs text-gray-500">
+                                            Monto total del curso: S/ ${matriculaRows.reduce((sum, row) => sum + parseFloat(row.monto_cuota || 0), 0).toFixed(2)}
+                                        </p>
+                                    </div>
+
+                                    <div class="flex items-center gap-2 flex-wrap justify-end">
+                                        ${accionPlan}
+                                        ${botonPdf}
+                                        ${botonVerCuotas}
+                                    </div>
+                                </div>
+
+                                ${hasPlan && planRows.length > 0 ? `
+                                <div id="cuotas_${matriculaSafeId}" class="hidden mt-3 border-t pt-3">
+                                    <div class="overflow-x-auto">
+                                        <table class="min-w-full text-sm border">
+                                            <thead class="bg-gray-100">
+                                                <tr>
+                                                    <th class="p-2 border text-left">Cuota</th>
+                                                    <th class="p-2 border text-right">Monto</th>
+                                                    <th class="p-2 border text-right">Pagado</th>
+                                                    <th class="p-2 border text-center">Vencimiento</th>
+                                                    <th class="p-2 border text-center">Estado</th>
+                                                    <th class="p-2 border text-center">Acción</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                            ${planRows.map((cuota) => {
+                                                let color = "bg-yellow-100 text-yellow-800 border-yellow-300";
+                                                if(cuota.estado === "Pagada")   color = "bg-green-100 text-green-800 border-green-300";
+                                                if(cuota.estado === "Atrasada") color = "bg-red-100 text-red-800 border-red-300";
+                                                if(cuota.estado === "Parcial")  color = "bg-orange-100 text-orange-800 border-orange-300";
+
+                                                let btnAccion = "";
+                                                if (ROLE === "SECRETARIO") {
+                                                    btnAccion = `<span class="text-gray-400 text-xs">Solo lectura</span>`;
+                                                } else if (cuota.estado === "Pagada") {
+                                                    btnAccion = `<span class="text-green-600 text-xs font-semibold">✓ Pagado</span>`;
+                                                } else {
+                                                    btnAccion = `<button onclick="abrirModalCuota(${cuota.idx})"
+                                                        class="bg-blue-500 text-white px-3 py-1 rounded text-xs font-semibold hover:bg-blue-700">
+                                                        Pagar
+                                                    </button>`;
+                                                }
+
+                                                return `
+                                                <tr class="border-t">
+                                                    <td class="p-2 border">Cuota ${cuota.numero_cuota}</td>
+                                                    <td class="p-2 border text-right font-semibold text-gray-900">S/ ${parseFloat(cuota.monto_cuota || 0).toFixed(2)}</td>
+                                                    <td class="p-2 border text-right text-gray-700">S/ ${parseFloat(cuota.monto_pagado || 0).toFixed(2)}</td>
+                                                    <td class="p-2 border text-center text-sm text-gray-700">${cuota.fecha_vencimiento ? new Date(cuota.fecha_vencimiento).toLocaleDateString('es-ES') : 'N/A'}</td>
+                                                    <td class="p-2 border text-center">
+                                                        <span class="px-2 py-1 rounded text-xs font-medium border ${color}">${cuota.estado}</span>
+                                                    </td>
+                                                    <td class="p-2 border text-center">${btnAccion}</td>
+                                                </tr>
+                                                `;
+                                            }).join('')}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                                ` : `<p class="mt-3 text-xs text-gray-500">Este curso aún no tiene cuotas generadas.</p>`}
+                            </div>
+                            `;
+                        }).join('')}
+                    </div>
+                </div>
+            </td>
         </tr>
         `;
-
-        alumno.cuotas.forEach((c) => {
-            let color = "bg-yellow-100 text-yellow-800 border-yellow-300";
-            if(c.estado === "Pagada")   color = "bg-green-100 text-green-800 border-green-300";
-            if(c.estado === "Atrasada") color = "bg-red-100 text-red-800 border-red-300";
-            if(c.estado === "Parcial")  color = "bg-orange-100 text-orange-800 border-orange-300";
-
-            let btnAccion = "";
-
-            // ==========================
-            // SECRETARIO
-            // ==========================
-            if (ROLE === "SECRETARIO") {
-
-                // NO puede hacer nada en cuotas
-                btnAccion = `<span class="text-gray-400 text-xs">Solo lectura</span>`;
-
-            } else {
-
-                // ==========================
-                // ADMINISTRADOR
-                // ==========================
-
-                if(c.numero_cuota == 0 && (!c.tiene_plan || c.tiene_plan == 0)){
-
-                    btnAccion = `<button onclick="abrirPlanGeneral(${c.id_matricula})"
-                        class="bg-teal-600 text-white px-3 py-1 rounded text-xs hover:bg-teal-700">
-                        Crear Plan
-                    </button>`;
-
-                } else if(c.numero_cuota == 0 && c.tiene_plan == 1){
-
-                    btnAccion = `<span class="text-gray-500 text-xs">Plan creado</span>`;
-
-                } else if(c.estado === "Pagada"){
-
-                    btnAccion = `<span class="text-green-600 text-xs">✓ Pagado</span>`;
-
-                } else {
-
-                    btnAccion = `<button onclick="abrirModalCuota(${c.idx})"
-                        class="bg-blue-500 text-white px-3 py-1 rounded text-xs hover:bg-blue-700">
-                        Pagar
-                    </button>`;
-                }
-            }
-
-
-            tabla.innerHTML += `
-            <tr class="border-b border-gray-100 cuota-row-${safeId} hover:bg-gray-50 transition-colors" style="display:none;">
-                <td class="p-2"></td>
-                <td class="p-2"></td>
-                <td class="p-2"></td>
-                <td class="p-2"></td>
-                <td class="p-2 text-gray-600">
-                    <span class="text-sm">└─ ${c.numero_cuota == 0 ? 'Matrícula' : 'Cuota ' + c.numero_cuota}</span>
-                </td>
-                <td class="p-2 text-right font-semibold text-gray-900">S/ ${parseFloat(c.monto_cuota || 0).toFixed(2)}</td>
-                <td class="p-2 text-right text-gray-700">S/ ${parseFloat(c.monto_pagado || 0).toFixed(2)}</td>
-                <td class="p-2 text-center text-sm text-gray-700">${c.fecha_vencimiento ? new Date(c.fecha_vencimiento).toLocaleDateString('es-ES') : 'N/A'}</td>
-                <td class="p-2 text-center">
-                    <span class="px-2 py-1 rounded text-xs font-medium border ${color}">${c.estado}</span>
-                </td>
-                <td class="p-2 text-center">${btnAccion}</td>
-            </tr>
-            `;
-        });
 
         alumnoIndex++;
     });
 
+    enfocarAlumnoDesdeQuery();
     calcularTotales();
+}
+
+function enfocarAlumnoDesdeQuery(){
+    const params = new URLSearchParams(window.location.search);
+    const alumnoId = params.get('focus_alumno');
+
+    if(!alumnoId){
+        return;
+    }
+
+    const filaAlumno = document.querySelector(`[data-alumno-id="${alumnoId}"]`);
+    if(!filaAlumno){
+        return;
+    }
+
+    const safeId = filaAlumno.dataset.safeId;
+    if(!safeId){
+        return;
+    }
+
+    const panel = document.getElementById('detalleAlumno_' + safeId);
+    const icon = document.getElementById('expandIcon_' + safeId);
+
+    if(panel && panel.classList.contains('hidden')){
+        panel.classList.remove('hidden');
+    }
+
+    if(icon){
+        icon.innerText = '▶';
+    }
+
+    if(panel){
+        panel.scrollIntoView({behavior: 'smooth', block: 'center'});
+    }
 }
 
 // =========================
 // TOGGLE EXPANDIR
 // =========================
 
-function toggleExpand(safeId){
-    const rows = document.querySelectorAll('.cuota-row-' + safeId);
-    const icon = document.getElementById('expandIcon_' + safeId);
-    if(!icon) return;
+function toggleMatriculaDetalle(safeId){
+    const rows = document.querySelectorAll('.matricula-row-' + safeId);
+
     rows.forEach(row => {
         row.style.display = row.style.display === "none" ? "table-row" : "none";
     });
-    icon.innerText = icon.innerText === "▼" ? "▶" : "▼";
+}
+
+function toggleAlumnoDetalle(safeId){
+    const panel = document.getElementById('detalleAlumno_' + safeId);
+    const icon = document.getElementById('expandIcon_' + safeId);
+
+    if(!panel){ return; }
+
+    const isHidden = panel.classList.toggle('hidden');
+
+    if(icon){
+        icon.innerText = isHidden ? '▼' : '▶';
+    }
+}
+
+function toggleMatriculaCuotas(matriculaSafeId){
+    const panel = document.getElementById('cuotas_' + matriculaSafeId);
+    const button = document.getElementById('toggleCuotas_' + matriculaSafeId);
+
+    if(!panel || !button){ return; }
+
+    const isHidden = panel.classList.toggle('hidden');
+    button.innerText = isHidden ? 'Ver cuotas' : 'Ocultar cuotas';
 }
 
 // =========================
@@ -658,6 +847,11 @@ function abrirModalMatricula(i){
         saldoWrap.classList.add("hidden");
     }
 
+    const fechaInicioInput = document.getElementById("fechaInicio");
+    const fechaInicioWrap  = document.getElementById("fechaInicioWrap");
+    fechaInicioInput.value = matriculas[i].fecha_inicio || new Date().toISOString().split("T")[0];
+    fechaInicioWrap.classList.remove("hidden");
+
     document.getElementById("montoPagar").value = "";
     document.getElementById("fechaPago").value  = new Date().toISOString().split("T")[0];
     document.getElementById("modal").classList.remove("hidden");
@@ -688,6 +882,7 @@ function abrirModalCuota(i){
         saldoWrap.classList.add("hidden");
     }
 
+    document.getElementById("fechaInicioWrap").classList.add("hidden");
     document.getElementById("montoPagar").value = "";
     document.getElementById("fechaPago").value  = new Date().toISOString().split("T")[0];
     document.getElementById("modal").classList.remove("hidden");
@@ -728,6 +923,13 @@ function confirmarPago(){
         "&numero_cuota=" + (tipoSeleccionado === "matricula" ? 0 : cuotas[seleccionado].numero_cuota) +
         "&fecha_pago="   + fecha +
         "&metodo_pago="  + encodeURIComponent(metodo);
+
+    if(tipoSeleccionado === "matricula"){
+        const fechaInicio = document.getElementById("fechaInicio").value;
+        if(fechaInicio){
+            body += "&fecha_inicio=" + encodeURIComponent(fechaInicio);
+        }
+    }
 
     if(montoPagar && parseFloat(montoPagar) > 0){
         body += "&monto_pagar=" + parseFloat(montoPagar);
@@ -778,6 +980,7 @@ function generarVoucher(id, tipo = 'matricula'){
 
 function cerrarModal(){
     let modal = document.getElementById("modal");
+    document.getElementById("fechaInicioWrap").classList.add("hidden");
     modal.classList.add("hidden");
     modal.classList.remove("flex");
 }
@@ -845,7 +1048,7 @@ function abrirPlanGeneral(id_matricula){
             if(opt.value === cicloAlumno){ opt.selected = true; break; }
         }
 
-        document.getElementById("planFechaInicio").value    = new Date().toISOString().split("T")[0];
+        document.getElementById("planFechaInicio").value    = res.matricula.fecha_inicio || new Date().toISOString().split("T")[0];
         document.getElementById("planTipoDescuento").value  = "Ninguno";
         document.getElementById("planValorDescuento").value = "";
 
@@ -1014,8 +1217,9 @@ function confirmarPlan(){
             cerrarModalPlan();
             fetchCuotas();
             alert("Plan de pago creado correctamente.");
-            // Abrir PDF del plan
-            window.open("../process/plan_pago_pdf.php?id_plan=" + res.id_plan, "_blank");
+            // Abrir PDF del plan con versión fresca
+            const cacheBust = Date.now();
+            window.open("../process/plan_pago_pdf.php?id_plan=" + res.id_plan + "&cache_bust=" + cacheBust, "_blank");
         } else {
             alert("Error: " + res.message);
         }

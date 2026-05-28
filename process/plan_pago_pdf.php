@@ -9,6 +9,10 @@ use Dompdf\Options;
 
 $id_plan = $_GET['id_plan'] ?? 0;
 
+header("Cache-Control: no-store, no-cache, must-revalidate");
+header("Pragma: no-cache");
+header("Expires: 0");
+
 if (!$id_plan) {
     echo "ID de plan requerido";
     exit;
@@ -33,6 +37,7 @@ SELECT
     m.id_matricula,
     c.numero_cuota,
     c.monto_cuota,
+    c.monto_pagado,
     c.fecha_vencimiento,
     c.estado
 FROM planes_pago p
@@ -46,6 +51,25 @@ ORDER BY c.numero_cuota
 $stmt = $pdo->prepare($sql);
 $stmt->execute([$id_plan]);
 $cuotas = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+$cuotas = array_map(function ($cuota) {
+    $monto_total = floatval($cuota['monto_cuota'] ?? 0);
+    $monto_pagado = floatval($cuota['monto_pagado'] ?? 0);
+    $monto_pendiente = max($monto_total - $monto_pagado, 0);
+
+    if ($monto_pagado >= $monto_total) {
+        $estado_calculado = 'Pagada';
+    } elseif ($monto_pagado > 0) {
+        $estado_calculado = 'Parcial';
+    } else {
+        $estado_calculado = 'Pendiente';
+    }
+
+    $cuota['monto_pendiente'] = $monto_pendiente;
+    $cuota['estado_calculado'] = $estado_calculado;
+
+    return $cuota;
+}, $cuotas);
 
 if (empty($cuotas)) {
     echo "Plan de pago no encontrado";
@@ -121,7 +145,8 @@ $html = '
 foreach ($cuotas as $cuota) {
     $monto_pagado = floatval($cuota['monto_pagado'] ?? 0);
     $monto_total = floatval($cuota['monto_cuota']);
-    $monto_pendiente = $monto_total - $monto_pagado;
+    $monto_pendiente = floatval($cuota['monto_pendiente'] ?? max($monto_total - $monto_pagado, 0));
+    $estado_cuota = $cuota['estado_calculado'] ?? $cuota['estado'];
     
     $html .= '
                 <tr>
@@ -130,7 +155,7 @@ foreach ($cuotas as $cuota) {
                     <td>S/ ' . number_format($monto_pagado, 2) . '</td>
                     <td>S/ ' . number_format($monto_pendiente, 2) . '</td>
                     <td>' . $cuota['fecha_vencimiento'] . '</td>
-                    <td>' . $cuota['estado'] . '</td>
+                    <td>' . $estado_cuota . '</td>
                 </tr>';
 }
 
