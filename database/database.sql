@@ -265,6 +265,7 @@ INSERT INTO promociones (
 CREATE TABLE asistencias (
     id_asistencia INT AUTO_INCREMENT PRIMARY KEY,
     id_alumno INT NOT NULL,
+    id_matricula INT NOT NULL,
     fecha DATE NOT NULL,
     hora_entrada TIME,
     hora_salida TIME,
@@ -272,8 +273,13 @@ CREATE TABLE asistencias (
     tareas_asignadas TEXT,
     tareas_terminadas TEXT,
 
+    UNIQUE KEY uq_asistencia_matricula_fecha (id_matricula, fecha),
+
     FOREIGN KEY (id_alumno)
-        REFERENCES alumnos(id_alumno)
+        REFERENCES alumnos(id_alumno),
+
+    FOREIGN KEY (id_matricula)
+        REFERENCES matriculas(id_matricula)
 );
 
 -- ======================================

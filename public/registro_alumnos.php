@@ -715,6 +715,7 @@ ob_start();
                     <th class="p-3">Curso</th>
                     <th class="p-3">Grupo</th>
                     <th class="p-3">Fecha Matrícula</th>
+                    <th class="p-3">Fecha Inicio</th>
                     <th class="p-3">Fecha Baja</th>
                     <th class="p-3">Estado</th>
                     <th class="p-3">Acciones</th>
@@ -754,6 +755,7 @@ ob_start();
                     <td class="p-2 col-curso"><?= $a['nombre_curso'] ?? '-' ?></td>
                     <td class="p-2 col-grupo"><?= $a['nombre_grupo'] ?? '-' ?></td>
                     <td class="p-2"><?= $a['fecha_matricula'] ?? '—' ?></td>
+                    <td class="p-2"><?= $a['fecha_inicio'] ?? '—' ?></td>
 
                     <td class="p-2">
                         <?= $a['fecha_baja'] ?? '—' ?>
@@ -814,7 +816,7 @@ ob_start();
                     </td>
                 </tr>
                 <tr class="matricula-row hidden bg-gray-50" data-parent-id="<?= $a['id_alumno'] ?>">
-                    <td colspan="23" class="p-3">
+                    <td colspan="24" class="p-3">
                         <div class="bg-white border border-gray-200 rounded-xl p-4">
                             <div class="flex items-center justify-between mb-3">
                                 <h4 class="font-semibold text-gray-700">Matrículas</h4>

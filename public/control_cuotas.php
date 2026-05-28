@@ -1031,16 +1031,37 @@ function cerrarModal(){
 // =========================
 
 function calcularTotales(){
-    let pagado = 0, pendiente = 0, atrasado = 0;
-    cuotas.forEach(c => {
-        let monto = Number(c.monto_cuota);
-        if(c.estado === "Pagada")                              pagado    += monto;
-        if(c.estado === "Pendiente" || c.estado === "Parcial") pendiente += monto;
-        if(c.estado === "Atrasada")                            atrasado  += monto;
+    const hoy = new Date();
+    hoy.setHours(0, 0, 0, 0);
+
+    let pagado = 0;
+    let pendiente = 0;
+    let atrasado = 0;
+
+    const items = [...matriculas, ...cuotas];
+
+    items.forEach(item => {
+        const montoBase = Number(item.monto_cuota ?? item.monto_matricula ?? 0);
+        const montoPagado = Number(item.monto_pagado ?? 0);
+        const restante = Math.max(montoBase - montoPagado, 0);
+
+        pagado += montoPagado;
+
+        if(restante <= 0){
+            return;
+        }
+
+        const fechaVencimiento = item.fecha_vencimiento ? new Date(item.fecha_vencimiento + 'T00:00:00') : null;
+        if(fechaVencimiento && fechaVencimiento < hoy){
+            atrasado += restante;
+        } else {
+            pendiente += restante;
+        }
     });
-    document.getElementById("totalPagadas").innerText   = "S/ " + pagado;
-    document.getElementById("totalPendiente").innerText = "S/ " + pendiente;
-    document.getElementById("totalAtrasadas").innerText = "S/ " + atrasado;
+
+    document.getElementById("totalPagadas").innerText   = "S/ " + pagado.toFixed(2);
+    document.getElementById("totalPendiente").innerText = "S/ " + pendiente.toFixed(2);
+    document.getElementById("totalAtrasadas").innerText = "S/ " + atrasado.toFixed(2);
 }
 
 // ===================================

@@ -25,12 +25,13 @@ try {
     foreach ($asistencias as $ast) {
 
         $id_alumno = $ast['id_alumno'] ?? null;
+        $id_matricula = $ast['id_matricula'] ?? null;
         $fecha = $ast['fecha'] ?? null;
 
         $hora_entrada = $ast['hora_entrada'] ?? null;
         $hora_salida  = $ast['hora_salida'] ?? null;
 
-        if (!$id_alumno || !$fecha) {
+        if (!$id_alumno || !$id_matricula || !$fecha) {
             throw new Exception("Datos incompletos");
         }
 
@@ -49,17 +50,34 @@ try {
         }
 
         // =========================
+        // VALIDAR MATRÍCULA ASOCIADA
+        // =========================
+        $stmt = $pdo->prepare("
+            SELECT id_matricula
+            FROM matriculas
+            WHERE id_matricula = ?
+              AND id_alumno = ?
+              AND estado = 'Activo'
+            LIMIT 1
+        ");
+        $stmt->execute([$id_matricula, $id_alumno]);
+
+        if (!$stmt->fetch()) {
+            throw new Exception("La matrícula seleccionada no pertenece al alumno");
+        }
+
+        // =========================
         // VALIDAR HORARIO (ANTES DE GUARDAR)
         // =========================
         $stmt = $pdo->prepare("
             SELECT g.hora_inicio, g.hora_fin
             FROM matriculas m
             INNER JOIN grupos g ON g.id_grupo = m.id_grupo
-            WHERE m.id_alumno = ?
+            WHERE m.id_matricula = ?
             LIMIT 1
         ");
 
-        $stmt->execute([$id_alumno]);
+        $stmt->execute([$id_matricula]);
         $grupo = $stmt->fetch();
 
         if (!$grupo) {
@@ -82,9 +100,9 @@ try {
         $stmt = $pdo->prepare("
             SELECT id_asistencia, hora_salida 
             FROM asistencias 
-            WHERE id_alumno = ? AND fecha = ?
+            WHERE id_matricula = ? AND fecha = ?
         ");
-        $stmt->execute([$id_alumno, $fecha]);
+        $stmt->execute([$id_matricula, $fecha]);
         $existe = $stmt->fetch();
 
         if ($existe) {
@@ -131,11 +149,11 @@ try {
 
                 $stmt = $pdo->prepare("
                     INSERT INTO asistencias 
-                    (id_alumno, fecha, hora_entrada)
-                    VALUES (?, ?, ?)
+                    (id_alumno, id_matricula, fecha, hora_entrada, estado)
+                    VALUES (?, ?, ?, ?, 'Pendiente')
                 ");
 
-                $stmt->execute([$id_alumno, $fecha, $hora_entrada]);
+                $stmt->execute([$id_alumno, $id_matricula, $fecha, $hora_entrada]);
             }
 
         }

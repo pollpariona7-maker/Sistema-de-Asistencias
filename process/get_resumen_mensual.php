@@ -15,12 +15,12 @@ try {
             DAY(fecha) as dia,
 
             COUNT(CASE 
-                WHEN hora_entrada IS NOT NULL 
+                WHEN estado = 'Asistió' 
                 THEN 1 
             END) as asistencias,
 
             COUNT(CASE 
-                WHEN hora_entrada IS NULL 
+                WHEN estado = 'Ausente' 
                 THEN 1 
             END) as ausentes
 

@@ -28,7 +28,7 @@ $stmt = $pdo->prepare("
       asl.hora_salida
   FROM asistencias asl
   INNER JOIN alumnos a ON a.id_alumno = asl.id_alumno
-  INNER JOIN matriculas m ON m.id_alumno = a.id_alumno
+  INNER JOIN matriculas m ON m.id_matricula = asl.id_matricula
   INNER JOIN grupos g ON g.id_grupo = m.id_grupo
   INNER JOIN cursos c ON c.id_curso = g.id_curso
   WHERE asl.fecha = CURDATE()
@@ -134,6 +134,36 @@ ob_start();
   .text-sm{ font-size:0.85rem; }
 
   .hidden{display:none;}
+
+  .grupo-info{
+    margin-top:12px;
+    padding:12px 14px;
+    border-radius:10px;
+    background:#f8fafc;
+    border:1px solid #d1fae5;
+  }
+
+  .grupo-info strong{
+    display:block;
+    color:#064e3b;
+    font-size:0.95rem;
+    margin-bottom:4px;
+  }
+
+  .grupo-info .meta{
+    display:block;
+    color:#4b5563;
+    margin-top:6px;
+    line-height:1.35;
+  }
+
+  .tabla-vacia{
+    text-align:center;
+    color:#6b7280;
+    padding:18px;
+    background:#fffdf7;
+    border-bottom:1px solid #e5e7eb;
+  }
 </style>
 
 <h2 class="text-3xl font-bold mb-2">Control de Asistencia</h2>
@@ -840,11 +870,26 @@ function cargarGruposFiltro(){
 
 
 
+function formatearFechaLarga(fechaISO) {
+  if (!fechaISO) return '';
+
+  const fecha = new Date(`${fechaISO}T12:00:00`);
+  if (Number.isNaN(fecha.getTime())) return fechaISO;
+
+  return fecha.toLocaleDateString('es-ES', {
+    weekday: 'long',
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric'
+  }).replace(/^./, (match) => match.toUpperCase());
+}
+
 // =========================
 // CARGAR ALUMNOS
 // =========================
 function cargarAlumnos() {
   let grupoId = document.getElementById('grupo').value;
+  let fechaSeleccionada = document.getElementById('fecha')?.value || new Date().toISOString().slice(0, 10);
 
   if (!grupoId) return;
 
@@ -855,14 +900,26 @@ function cargarAlumnos() {
       .map(h => `${h.dia} ${h.hora_inicio}-${h.hora_fin}`)
       .join('<br>');
 
-    document.getElementById('infoGrupo').innerHTML =
-      `<span class="badge">${grupo.nombre_grupo}</span><br>${horariosTexto}`;
+    let fechaLarga = formatearFechaLarga(fechaSeleccionada);
+
+    document.getElementById('infoGrupo').innerHTML = `
+      <div class="grupo-info">
+        <strong>${grupo.nombre_grupo}</strong>
+        ${horariosTexto ? `<div class="meta">${horariosTexto}</div>` : '<div class="meta">Sin horarios definidos para este grupo.</div>'}
+        <div class="meta">📆 Fecha seleccionada: ${fechaLarga}</div>
+      </div>
+    `;
   }
 
-  fetch(`../process/get_alumnos.php?id_grupo=${grupoId}`)
+  fetch(`../process/get_alumnos.php?id_grupo=${grupoId}&fecha=${encodeURIComponent(fechaSeleccionada)}`)
     .then(res => res.json())
     .then(data => {
-      alumnosData = data.alumnos;
+      alumnosData = Array.isArray(data.alumnos) ? data.alumnos : [];
+      renderTabla();
+    })
+    .catch(error => {
+      console.error('Error al cargar alumnos:', error);
+      alumnosData = [];
       renderTabla();
     });
 }
@@ -875,6 +932,12 @@ function renderTabla() {
     let tabla = document.getElementById("tabla");
 
     tabla.innerHTML = "";
+
+    if (!alumnosData.length) {
+      tabla.innerHTML = '<tr><td colspan="7" class="tabla-vacia">No hay alumnos activos para la fecha seleccionada.</td></tr>';
+      actualizarEstadisticas();
+      return;
+    }
 
     alumnosData.forEach((alumno, index) => {
 
@@ -1889,7 +1952,7 @@ function cargarHorariosHoy(){
     });
 
     if(html === ''){
-      html = '<span class="text-gray-400">No hay horarios hoy</span>';
+      html = '<span class="text-gray-400">No hay horarios programados para la fecha seleccionada.</span>';
     }
 
     document.getElementById('horariosHoy').innerHTML = html;
@@ -2433,7 +2496,12 @@ document.addEventListener('DOMContentLoaded', () => {
   // Fecha alumnos / horarios dinámicos
   const fechaInput = document.getElementById('fecha');
   if (fechaInput) {
-    fechaInput.addEventListener('change', cargarHorariosHoy);
+    fechaInput.addEventListener('change', () => {
+      cargarHorariosHoy();
+      if (document.getElementById('grupo').value) {
+        cargarAlumnos();
+      }
+    });
   }
 
   // Fecha practicantes: recordar solo durante el día actual

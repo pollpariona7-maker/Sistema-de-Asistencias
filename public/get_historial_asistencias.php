@@ -50,7 +50,7 @@ try {
             ON a.id_alumno = asl.id_alumno
 
         INNER JOIN matriculas m
-            ON m.id_alumno = a.id_alumno
+            ON m.id_matricula = asl.id_matricula
 
         INNER JOIN grupos g
             ON g.id_grupo = m.id_grupo
